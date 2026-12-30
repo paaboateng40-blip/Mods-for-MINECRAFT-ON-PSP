@@ -2242,6 +2242,20 @@ struct OreTile : Tile { OreTile(unsigned char i) : Tile(i, Material::stone) {}
         else if (id == BLOCK_ORE_QUARTZ)  magicCount = 2 + rng.nextInt(4);
         popExperience(x, y, z, magicCount);
     } };
+struct AncientDebrisTile : Tile { AncientDebrisTile(unsigned char i) : Tile(i, Material::stone) {}
+    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu;
+        setTex(f == F_TOP ? TEX_ancientdebris_top : (f == F_DOWN ? TEX_ancientdebris_bottom : TEX_ancientdebris), col, row); }
+    Drop getResource(int) { return { ITEM_NETHERITE_SCRAP, 1, 0 }; }
+    int  getResourceCount(int, Random& rng) { return 1 + rng.nextInt(2); }
+    int  getResourceCountForLootBonus(int bonusLevel, int data, Random& rng) {
+        int n = getResourceCount(data, rng);
+        if (bonusLevel > 0) n += rng.nextInt(bonusLevel + 1);
+        return n < 1 ? 1 : n;
+    } };
+struct NetheriteBlockTile : Tile { NetheriteBlockTile(unsigned char i) : Tile(i, Material::metal) {
+        setTextureName(TEX_netheriteblock); }
+    Drop getResource(int) { return { (short)id, 1, 0 }; } };
 struct LightGemTile : Tile { LightGemTile(unsigned char i) : Tile(i, Material::glass) {}
     Drop getResource(int) { return { ITEM_GLOWSTONE_DUST, 1, 0 }; }
     int  getResourceCount(int, Random& rng) { return 2 + rng.nextInt(3); }
@@ -2369,6 +2383,45 @@ struct StoneMonsterTile : Tile { StoneMonsterTile(unsigned char i) : Tile(i, Mat
 
 extern const unsigned short g_tileUseDescriptionIds[256];
 extern const unsigned short g_tileDescriptionIds[256];
+
+struct PurpurPillarTile : Tile {
+    PurpurPillarTile(unsigned char i) : Tile(i, Material::stone) {}
+    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu;
+        setTex((f == F_TOP || f == F_DOWN) ? TEX_purpur_top : TEX_purpur_pillar, col, row);
+    }
+};
+
+struct PurpurSlabTile : HalfSlabTile {
+    PurpurSlabTile(unsigned char i, bool full) : HalfSlabTile(i, full, Material::stone) {}
+    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu;
+        setTex((f == F_TOP || f == F_DOWN || fullSize) ? TEX_purpur_top : TEX_purpur, col, row);
+    }
+    Drop getResource(int) { return { BLOCK_PURPUR_SLAB, 1, 0 }; }
+};
+
+struct ShulkerBoxTile : ChestTile {
+    ShulkerBoxTile(unsigned char i) : ChestTile(i) { material = &Material::stone; }
+    void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu; setTex(TEX_shulkerBox, col, row);
+    }
+    unsigned short getDescriptionId(int) const { return IDS_TILE_SHULKER_BOX; }
+};
+
+struct EndRodTile : Tile { EndRodTile(unsigned char i) : Tile(i, Material::stone) {
+        setTextureName(TEX_endrod); }
+    Drop getResource(int) { return { (short)id, 1, 0 }; } };
+struct ChorusPlantTile : Tile { ChorusPlantTile(unsigned char i) : Tile(i, Material::wood) {
+        setTextureName(TEX_chorusplant); }
+    Drop getResource(int) { return { (short)id, 1, 0 }; }
+    void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu; setTex(TEX_chorusplant, col, row); } };
+struct ChorusFlowerTile : Tile { ChorusFlowerTile(unsigned char i) : Tile(i, Material::replaceablePlant, false) {
+        shape = SHAPE_CROSS; cube = false; solidPhys = false; }
+    Drop getResource(int) { return { (short)id, 1, 0 }; }
+    void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFE0B0FFu; setTex(TEX_chorusplant, col, row); } };
 
 static Tile* reg(Tile* t) { delete Tile::tiles[t->id]; Tile::tiles[t->id] = t; return t; }
 
@@ -2522,6 +2575,19 @@ void Tile::staticCtor() {
     reg((new OreTile(BLOCK_ORE_QUARTZ))->setTextureName(TEX_netherquartz)->setDestroyTime(3.0f)->setExplodeable(5)->setSoundType(SOUND_STONE));
     Tile* quartzBlock = reg((new QuartzBlockTile(BLOCK_QUARTZ_BLOCK))->setSoundType(SOUND_STONE)->setDestroyTime(0.8f));
     reg(new StairTile(BLOCK_STAIRS_QUARTZ, quartzBlock, QZ_DEFAULT));
+
+    Tile* purpurBlock = reg((new Tile(BLOCK_PURPUR_BLOCK, Material::stone))->setTextureName(TEX_purpur)
+        ->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
+    reg((new PurpurPillarTile(BLOCK_PURPUR_PILLAR))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
+    reg((new PurpurSlabTile(BLOCK_PURPUR_SLAB_DOUBLE, true))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
+    reg((new PurpurSlabTile(BLOCK_PURPUR_SLAB, false))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
+    reg(new StairTile(BLOCK_PURPUR_STAIRS, purpurBlock, 0));
+    reg((new ShulkerBoxTile(BLOCK_SHULKER_BOX))->setDestroyTime(3.0f)->setExplodeable(12)->setSoundType(SOUND_STONE));
+    reg((new AncientDebrisTile(BLOCK_ANCIENT_DEBRIS))->setDestroyTime(30.0f)->setExplodeable(1200)->setSoundType(SOUND_STONE));
+    reg((new NetheriteBlockTile(BLOCK_NETHERITE_BLOCK))->setDestroyTime(5.0f)->setExplodeable(1200)->setSoundType(SOUND_STONE));
+    reg((new EndRodTile(BLOCK_END_ROD))->setDestroyTime(0.4f)->setExplodeable(3)->setSoundType(SOUND_WOOD)->setLightEmission(0.75f));
+    reg((new ChorusPlantTile(BLOCK_CHORUS_PLANT))->setDestroyTime(0.4f)->setExplodeable(3)->setSoundType(SOUND_WOOD));
+    reg((new ChorusFlowerTile(BLOCK_CHORUS_FLOWER))->setDestroyTime(0.05f)->setSoundType(SOUND_GRASS));
     reg((new WoolCarpetTile(BLOCK_CARPET))->setDestroyTime(0.1f)->setSoundType(SOUND_CLOTH)->setLightBlock(0));
 
     reg((new InvisibleBedrockTile(BLOCK_INVISIBLE_BEDROCK))->setIndestructible()->setExplodeable(6000000));

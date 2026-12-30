@@ -177,7 +177,7 @@ public:
 		static const int width = 5;
         static const int height = 5;
         static const int depth = 7;
-		static const int TREASURE_ITEMS_COUNT = 14;
+		static const int TREASURE_ITEMS_COUNT = 19;
 		static WeighedTreasure *treasureItems[TREASURE_ITEMS_COUNT];
 
         const SmallDoorType entryDoor;

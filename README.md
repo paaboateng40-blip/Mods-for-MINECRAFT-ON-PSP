@@ -331,6 +331,150 @@ The game itself is the same code everywhere. Each platform has its own small bac
 what happened and on which console or phone. For questions and help there is the
 [Discord](https://discord.gg/uQddmU7Vra).
 
+## Elytra, gliding and the End Ship
+
+This build adds a small gameplay patch on top of Java Edition 1.5.2:
+
+- **Elytra** (`item.452`): a chestplate-slot item with 432 durability and no armor
+  points. It appears in the *Tools, Weapons & Armor* creative tab.
+- **Gliding**: equip the Elytra, jump from a height, and hold forward to glide.
+  Gravity is reduced while airborne, forward speed builds with how steeply you dive,
+  and horizontal/vertical speeds are capped for PSP performance. Collision detection
+  is unchanged, so you still land and take fall damage normally. The Elytra loses 1
+  durability every 5 seconds of gliding (Unbreaking works).
+- **End Ship**: a small boat-shaped structure of planks, slabs and end stone now
+  generates rarely in the End, hovering above the terrain. Its chest contains one
+  Elytra. Ships spawn about once per 160 chunks (roughly one per 2.5 km²) at random
+  heights above the ground, never near the central island.
+- **Sky Phantom**: a large low-poly flying mob (`entity.44`). It circles players
+  within ~64 blocks and occasionally swoops at them. It spawns rarely as a natural
+  monster, despawns on Peaceful difficulty, and has a spawn egg in *Miscellaneous*.
+
+### Finding the Elytra
+
+Reach the End (`/end` or the stronghold portal). Fly outward from the main island
+and look for a small wooden ship floating above the void — each one has a chest
+with an Elytra inside. Because generation is deterministic per world seed, ships
+always appear in the same places for a given world.
+
+### Limitations
+
+- The Elytra icon is a simple placeholder sprite; the Sky Phantom uses a
+  low-poly box model with a small 64x32 texture.
+- Gliding is a simplified model: no pitch-based lift vector, no elytra durability
+  loss on hard landings, and speed caps are tuned for the PSP CPU.
+- The End Ship is a single-room structure without the vanilla ship's masts,
+  shields or treasure chests.
+
+## Minecraft 1.9-inspired content: Purpur, Shulkers and Levitation
+
+A second patch adds a set of Java Edition 1.9 features as custom engine
+extensions:
+
+### Blocks and items
+
+- **Purpur Block / Pillar / Slab / Stairs** (blocks 245–249): stone-type blocks
+  with pale-purple textures. Slabs stack into double slabs like normal slabs,
+  stairs rotate to face the player. Crafting: 2 Purpur Block → 1 Pillar,
+  4 Pillar → 1 Block, 3 Block → 6 Slab, 6 Block → 4 Stairs.
+- **Shulker Shell** (`item.460`): dropped by Shulkers, found in Mini End City
+  chests.
+- **Shulker Box** (block 250): a portable chest. Craft it from a Chest plus 2
+  Shulker Shells. Right-click to open its 27-slot inventory; breaking it spills
+  the contents like a regular chest.
+
+### Shulker
+
+A new mob (`entity.91`) with 30 health and very high armor. It clings to the
+side of a block, opens its lid when a player comes close, and spits slow
+homing **Shulker Bullets** (`entity.92`) that apply **Levitation** on hit.
+Kills drop 1–2 Shulker Shells. A spawn egg is in *Miscellaneous*.
+
+### Levitation
+
+New status effect (id 21): while active, gravity is replaced by a gentle upward
+drift scaled by the effect level, and fall damage is completely suppressed.
+The effect icon appears in the HUD like other potion effects.
+
+### Mini End City
+
+A small purpur tower now generates rarely in the End (about once per 110
+chunks, never near the central island or the End Ship spawn area). It has a
+front door, a slab roof, one loot chest (2 Shulker Shells + 1 Diamond) and one
+Shulker guarding the interior.
+
+### Limitations
+
+- The Shulker Box stores items in a normal chest inventory; contents spill on
+  break rather than staying inside the dropped item (no NBT item data on PSP).
+- The Shulker model is a low-poly two-part cube; bullet homing is gentle and
+  capped for performance.
+- Mini End Cities are smaller than vanilla's and spawn less often.
+
+## Combat & equipment expansion: Shields, Netherite and new enchantments
+
+### Shields and the off-hand slot
+
+The **Shield** (crafted from 6 planks + 1 iron ingot) equips into a new
+off-hand slot: select it and press the use button — it moves to the off-hand
+and press-and-hold use again to raise it. While blocking:
+
+- Frontal hits take only **30% damage** (70% reduction); hits from behind or
+  the side take 50%.
+- **Projectiles are fully negated** when blocked head-on.
+- Movement is slowed to 50% and a blocking pose plays on the character.
+- Each blocked hit costs 1 durability (336 max); the shield breaks at 0.
+- Releasing use lowers the shield.
+
+### Attack cooldown
+
+Melee swings now have a cooldown (~0.5 s) instead of allowing unlimited
+spam-click damage: attacks landed during the cooldown deal only 25% damage.
+Enchantment levels adjust the timer (see below).
+
+### Netherite progression
+
+- **Ancient Debris** — rare ore in the Nether (y 8–32), very slow to mine,
+  drops 1–2 **Netherite Scrap**.
+- **Netherite Ingot** — 4 scrap + 4 gold ingots. 9 ingots make a
+  **Netherite Block** (very blast resistant, decorative/storage).
+- **Netherite gear** — upgrade any diamond tool, weapon or armor piece with
+  one ingot (shapeless). Stats beat diamond: tools use 2031 durability with
+  faster digging, the sword hits harder, and the armor has the highest
+  defense plus knockback resistance.
+- Loot: stronghold chests and Mini End City chests can contain scrap,
+  ingots and netherite gear (the End City sword is always Sharpness I).
+
+### New enchantments
+
+All seven appear in the enchanting table and on enchanted-book loot:
+
+| Enchantment | Applies to | Effect |
+|---|---|---|
+| Swift Strike | swords, axes | faster attack cooldown, grants Momentum on hit |
+| Reinforced Shield | shields | 40–80% chance per level to ignore block durability loss |
+| Soul Speed | boots | speed boost while standing on soul sand |
+| Nether Fortitude | armor | -33% fire/lava damage, -10% knockback |
+| Vein Miner | pickaxes | breaking an ore also breaks up to 16 connected ore blocks |
+| Heavy Blade | swords, axes | +damage, slower attack cooldown |
+| Endurance | armor | 20–60% chance per piece per hit to ignore durability loss |
+
+### New status effects
+
+- **Wither Resistance** (effect 22): Wither damage reduced by a third.
+- **Momentum** (effect 23): +20% move speed per level for 3 s after a
+  Swift Strike melee hit.
+
+### Limitations
+
+- The off-hand is a single dedicated slot, not a full second inventory;
+  there is no dedicated off-hand render layer, so the shield is not drawn
+  in the left hand (the block pose still plays).
+- Ancient Debris has no harvest-level gate (the 1.5.2 engine has none); it
+  is simply very slow to break by hand.
+- Vein Miner is capped at 16 blocks per swing for PSP performance.
+- Netherite armor reuses the diamond armor render layer with a dark tint.
+
 ## Credits
 
 - [**Oreo**](https://github.com/Oreo80): help with the porting.

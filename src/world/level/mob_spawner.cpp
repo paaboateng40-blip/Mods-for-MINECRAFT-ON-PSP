@@ -77,11 +77,12 @@ static const SpawnEntry MONSTER_TABLE[] = {
     { EntityTypes::IdCreeper,  10, 4, 4 },
     { EntityTypes::IdSlime,    10, 4, 4 },
     { EntityTypes::IdEnderman,  1, 1, 4 },
+    { EntityTypes::IdSkyPhantom, 1, 1, 2 },
 
 };
 static const int MONSTER_COUNT = (int)(sizeof(MONSTER_TABLE) / sizeof(MONSTER_TABLE[0]));
 
-static const int MONSTER_TOTAL_WEIGHT = 51;
+static const int MONSTER_TOTAL_WEIGHT = 52;
 
 static const SpawnEntry JUNGLE_MONSTER_TABLE[] = {
     { EntityTypes::IdSpider,   10, 4, 4 },

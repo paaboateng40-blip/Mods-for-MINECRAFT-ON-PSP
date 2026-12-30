@@ -18,6 +18,7 @@
 #include "world/entity/entity.h"
 #include "world/entity/arrow.h"
 #include "world/item/armor_item.h"
+#include "world/item/enchantment/custom_enchantment.h"
 #include "world/entity/throwable.h"
 #include "world/entity/animal/pig.h"
 #include "world/entity/animal/sheep.h"
@@ -292,6 +293,42 @@ static void breakTargetedBlock(const BlockHit& hit) {
 
         if (couldDestroy && !g_gameMode->isCreative())
             Tile::tiles[brokenId]->playerDestroy(&g_world, g_level.player, hit.x, hit.y, hit.z, brokenData);
+
+        if (couldDestroy && !g_gameMode->isCreative() && sel && !sel->isNull() && sel->getItem() &&
+            CustomEnchant::veinMinerLevel(sel) > 0 && brokenId != BLOCK_AIR && brokenId < 256) {
+            Tile* bt = Tile::tiles[brokenId];
+            if (bt && bt->getResource(brokenData).id != brokenId) {
+                int qx[16], qy[16], qz[16], qh = 0, qt = 0, mined = 0;
+                const int dx6[6] = {1,-1,0,0,0,0}, dy6[6] = {0,0,1,-1,0,0}, dz6[6] = {0,0,0,0,1,-1};
+                for (int d = 0; d < 6 && qt < 16; d++) {
+                    int nx = hit.x + dx6[d], ny = hit.y + dy6[d], nz = hit.z + dz6[d];
+                    if (g_level.getTile(nx, ny, nz) == brokenId && mined + qt < 16) {
+                        qx[qt] = nx; qy[qt] = ny; qz[qt] = nz; qt++;
+                    }
+                }
+                while (qh < qt && mined < 16) {
+                    const int bx = qx[qh], by = qy[qh], bz = qz[qh]; qh++; mined++;
+                    const int bdata = g_level.getData(bx, by, bz);
+                    if (g_level.getTile(bx, by, bz) != brokenId) continue;
+                    if (worldSetBlockAndData(&g_world, bx, by, bz, BLOCK_AIR, 0)) {
+                        Tile::tiles[brokenId]->destroy(&g_world, bx, by, bz, bdata);
+                        if (g_level.player->canDestroy(brokenId))
+                            Tile::tiles[brokenId]->playerDestroy(&g_world, g_level.player, bx, by, bz, bdata);
+                        playTileBreakSound(brokenId, bx, by, bz);
+                        for (int d = 0; d < 6 && qt < 16; d++) {
+                            int nx = bx + dx6[d], ny = by + dy6[d], nz = bz + dz6[d];
+                            if (g_level.getTile(nx, ny, nz) == brokenId) {
+                                qx[qt] = nx; qy[qt] = ny; qz[qt] = nz; qt++;
+                            }
+                        }
+                    }
+                }
+                if (mined > 1) {
+                    worldNotifyNeighborsChanged(&g_world, hit.x, hit.y, hit.z);
+                    worldUpdateLights(&g_world);
+                }
+            }
+        }
         worldNotifyNeighborsChanged(&g_world, hit.x, hit.y, hit.z);
 
         worldUpdateLights(&g_world);
@@ -605,6 +642,11 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
                 ArmorItem* armor = ArmorItem::asArmor(*sel);
                 const bool bare = armor && !g_level.player->getArmor(armor->getSlot());
                 sel->getItem()->use(sel, g_level.player, &g_world);
+                if (!g_level.player->isUsingItem() && g_level.player->offhand.id == ITEM_SHIELD) {
+                    ItemInstance s = g_level.player->offhand;
+                    s.count = 1;
+                    g_level.player->startUsingItem(s, 72000);
+                }
                 const bool worn = bare && g_level.player->getArmor(armor->getSlot());
                 if (worn || sel->count != count || sel->id != id || sel->data != aux)
                     itemHandItemUsed();

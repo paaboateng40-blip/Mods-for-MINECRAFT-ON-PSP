@@ -34,6 +34,8 @@ static inline bool spawnEggColors(short data, unsigned int* base, unsigned int* 
         case 19: c1 = 0x4c3e30; c2 = 0x0f0f0f; break;
         case 45: c1 = 0x340000; c2 = 0x51a03e; break;
         case 48: c1 = 0x141414; c2 = 0x474d4d; break;
+        case 44: c1 = 0x3a4150; c2 = 0x8a97a8; break;
+        case 91: c1 = 0x5b2a86; c2 = 0x9b59d0; break;
         default: *base = *spot = 0xFFFFFFFFu; return false;
     }
     *base = eggAbgr(c1);

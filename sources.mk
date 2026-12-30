@@ -166,6 +166,10 @@ GAME_SRCS = \
 	src/world/item/enchantment/damage_enchantment.cpp \
 	src/world/item/enchantment/thorns_enchantment.cpp \
 	src/world/item/enchantment/dig_durability_enchantment.cpp \
+	src/world/item/enchantment/custom_enchantment.cpp \
+	src/world/item/shield_item.cpp \
+	src/world/item/chorus_fruit_item.cpp \
+	src/world/item/lingering_potion_item.cpp \
 	src/world/damagesource/damage_source.cpp \
 	src/world/item/tile_item.cpp \
 	src/world/item/bucket_item.cpp \
@@ -265,6 +269,10 @@ GAME_SRCS = \
 	src/world/entity/ambient/bat.cpp \
 	src/world/entity/monster/witch.cpp \
 	src/world/entity/monster/wither_skeleton.cpp \
+	src/world/entity/monster/sky_phantom.cpp \
+	src/world/entity/monster/shulker.cpp \
+	src/world/entity/area_effect_cloud.cpp \
+	src/world/entity/monster/shulker_bullet.cpp \
 	src/world/entity/boss/wither_boss.cpp \
 	src/world/entity/boss/wither_skull.cpp \
 	src/world/level/pathfinder/path.cpp \
@@ -294,6 +302,8 @@ GAME_SRCS = \
 	src/client/renderer/entity/bat_renderer.cpp \
 	src/client/renderer/entity/witch_renderer.cpp \
 	src/client/renderer/entity/wither_renderer.cpp \
+	src/client/renderer/entity/sky_phantom_renderer.cpp \
+	src/client/renderer/entity/shulker_renderer.cpp \
 	src/client/renderer/entity/item_renderer.cpp \
 	src/client/renderer/entity/throwable_renderer.cpp \
 	src/client/renderer/entity/fishing_hook_renderer.cpp \

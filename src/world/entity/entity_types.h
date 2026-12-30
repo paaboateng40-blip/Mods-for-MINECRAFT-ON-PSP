@@ -44,6 +44,7 @@ namespace EntityTypes {
     const int IdGhast     = 41;
     const int IdLavaSlime = 42;
     const int IdBlaze     = 43;
+    const int IdSkyPhantom = 44;
 
     const int IdBat            = 19;
     const int IdWitch          = 45;
@@ -82,6 +83,10 @@ namespace EntityTypes {
     const int IdThrownEnderpearl = 87;
 
     const int IdBoat = 90;
+
+    const int IdShulker      = 91,
+              IdShulkerBullet = 92,
+              IdAreaEffectCloud = 93;
 
     const int IdFishingHook = 77;
 }

@@ -27,11 +27,14 @@ static const MobEffect kEffects[] = {
     FX(MobEffect::WEAKNESS,          true,  0.5,  0x484d48, false, IDS_POTION_WEAKNESS),
     FX(MobEffect::POISON,            true,  0.25, 0x4e9331, false, IDS_POTION_POISON),
     FX(MobEffect::WITHER,            true,  0.25, 0x352a27, false, IDS_POTION_WITHER),
+    FX(MobEffect::LEVITATION,        false, 1.0,  0x9b59d0, false, IDS_POTION_LEVITATION),
+    FX(MobEffect::WITHER_RESISTANCE, false, 1.0,  0x3a5a3a, false, IDS_POTION_WITHERRESIST),
+    FX(MobEffect::MOMENTUM,          false, 1.0,  0xc46a2a, false, IDS_POTION_MOMENTUM),
 };
 #undef FX
 
 const MobEffect* MobEffect::get(int id) {
-    if (id < MOVEMENT_SPEED || id > WITHER) return 0;
+    if (id < MOVEMENT_SPEED || id > MOMENTUM) return 0;
     return &kEffects[id - MOVEMENT_SPEED];
 }
 

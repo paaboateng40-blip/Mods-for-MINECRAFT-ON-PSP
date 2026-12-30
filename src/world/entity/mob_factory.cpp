@@ -27,6 +27,8 @@
 #include "world/entity/ambient/bat.h"
 #include "world/entity/monster/witch.h"
 #include "world/entity/monster/wither_skeleton.h"
+#include "world/entity/monster/sky_phantom.h"
+#include "world/entity/monster/shulker.h"
 #include "world/entity/boss/wither_boss.h"
 #include <cstdlib>
 
@@ -66,6 +68,8 @@ Mob* createMob(int mobType, Level* level, int slotReserve) {
         case EntityTypes::IdBat:      r = new Bat(level); break;
         case EntityTypes::IdWitch:    r = new Witch(level); break;
         case EntityTypes::IdWitherSkeleton: r = new WitherSkeleton(level); break;
+        case EntityTypes::IdSkyPhantom: r = new SkyPhantom(level); break;
+        case EntityTypes::IdShulker:    r = new Shulker(level); break;
     }
     return r;
 }

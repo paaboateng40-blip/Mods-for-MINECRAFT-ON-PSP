@@ -13,7 +13,10 @@ public:
         DAMAGE_BOOST = 5, HEAL = 6, HARM = 7, JUMP = 8, CONFUSION = 9,
         REGENERATION = 10, DAMAGE_RESISTANCE = 11, FIRE_RESISTANCE = 12,
         WATER_BREATHING = 13, INVISIBILITY = 14, BLINDNESS = 15, NIGHT_VISION = 16,
-        HUNGER = 17, WEAKNESS = 18, POISON = 19, WITHER = 20
+        HUNGER = 17, WEAKNESS = 18, POISON = 19, WITHER = 20,
+        LEVITATION = 21,
+        WITHER_RESISTANCE = 22,
+        MOMENTUM = 23
     };
 
     static const MobEffect* get(int id);

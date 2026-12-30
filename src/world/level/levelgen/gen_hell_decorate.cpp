@@ -235,6 +235,12 @@ bool hellPostProcessPhase(World* w, int xt, int zt, int phase) {
             int z = zo + r.nextInt(16);
             gen::oreFeature(w, r, x, y, z, BLOCK_ORE_QUARTZ, 13, BLOCK_NETHERRACK);
         }
+        for (int i = 0; i < 4; i++) {
+            int x = xo + r.nextInt(16);
+            int y = 8 + r.nextInt(24);
+            int z = zo + r.nextInt(16);
+            gen::oreFeature(w, r, x, y, z, BLOCK_ANCIENT_DEBRIS, 3 + r.nextInt(3), BLOCK_NETHERRACK);
+        }
         for (int i = 0; i < 16; i++) {
             int x = xo + r.nextInt(16);
             int y = r.nextInt(GEN_DEPTH - 20) + 10;

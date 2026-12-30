@@ -13,6 +13,7 @@
 #include "client/renderer/particle.h"
 #include "client/gui/hud.h"
 #include "world/item/item.h"
+#include "world/item/armor_item.h"
 #include "util/mth.h"
 #include "world/level/chunk/chunk.h"
 #include <cmath>
@@ -21,6 +22,7 @@
 #include "world/item/enchantment/enchantment.h"
 #include "world/item/enchantment/enchantment_helper.h"
 #include "world/item/enchantment/thorns_enchantment.h"
+#include "world/item/enchantment/custom_enchantment.h"
 #include "world/level/tile/material.h"
 #include "world/level/world.h"
 #include "world/inventory/player_ender_chest_container.h"
@@ -88,7 +90,19 @@ void Player::travel(float xs, float yf) {
 }
 
 void Player::travelInner(float xs, float yf) {
-    if (!flying) { Mob::travel(xs, yf); return; }
+    if (attackCooldown > 0) attackCooldown--;
+    if (isBlocking()) { xs *= 0.5f; yf *= 0.5f; }
+    if (!flying) {
+        if (onGround && CustomEnchant::soulSpeedLevel(this) > 0) {
+            const int below = level->getTile((int)x, (int)y - 1, (int)z);
+            if (below == BLOCK_SOUL_SAND)
+                addEffect(MobEffectInstance(MobEffect::MOVEMENT_SPEED, 3, 0));
+        }
+        const bool gliding = isGliding();
+        Mob::travel(xs, yf);
+        if (gliding) applyGlide();
+        return;
+    }
 
     const float yd0 = yd, fly0 = flyingSpeed;
     flyingSpeed = 0.05f;
@@ -97,7 +111,47 @@ void Player::travelInner(float xs, float yf) {
     flyingSpeed = fly0;
 }
 
+bool Player::isGliding() {
+    if (onGround || riding || flying || isInWater() || isInLava() || yd >= 0.0f) return false;
+    const ItemInstance& chest = armor[ArmorItem::SLOT_TORSO];
+    return !chest.isNull() && chest.id == ITEM_ELYTRA;
+}
+
+void Player::applyGlide() {
+    const float DEG = Mth::PI / 180.0f;
+    const float cp = cosf(xRot * DEG), sp = sinf(xRot * DEG);
+    const float cy = cosf(yRot * DEG), sy = sinf(yRot * DEG);
+    const float fx = -cp * sy, fy = sp, fz = cp * cy;
+
+    yd += 0.08f * 0.85f;
+    if (yd < -0.35f) yd = -0.35f;
+
+    float dive = -fy;
+    if (dive < -0.4f) dive = -0.4f;
+    if (dive > 1.0f)  dive =  1.0f;
+    const bool boosting = glideBoostTimer > 0;
+    const float accel = (boosting ? 0.055f : 0.030f) * (0.45f + 0.85f * dive);
+
+    xd += fx * accel;
+    yd += fy * accel * 0.5f;
+    zd += fz * accel;
+
+    const float cap = boosting ? 1.6f : 0.45f;
+    const float hs = sqrtf(xd * xd + zd * zd);
+    if (hs > cap) { const float s = cap / hs; xd *= s; zd *= s; }
+    if (yd >  0.55f) yd =  0.55f;
+    if (yd < -0.35f) yd = -0.35f;
+    if (glideBoostTimer > 0) glideBoostTimer--;
+
+    if (++glideDamageTimer >= 100) {
+        glideDamageTimer = 0;
+        armor[ArmorItem::SLOT_TORSO].hurt(1, this);
+        if (armor[ArmorItem::SLOT_TORSO].count <= 0) armor[ArmorItem::SLOT_TORSO].setNull();
+    }
+}
+
 void Player::causeFallDamage(float dist) {
+    if (getEffect(MobEffect::LEVITATION)) return;
     if (MobEffectInstance* jump = getEffect(MobEffect::JUMP)) dist -= jump->amplifier + 1;
     int dmg = (int)ceilf(dist - 3.0f);
     if (dmg <= 0) return;
@@ -277,7 +331,31 @@ bool Player::canEat(bool magicalItem) {
 }
 
 void Player::actuallyHurt(const DamageSource& source, int dmg) {
-    if (!source.isBypassArmor() && isBlocking()) dmg = (1 + dmg) >> 1;
+    if (!source.isBypassArmor() && isBlocking()) {
+        const bool hasShield = offhand.id == ITEM_SHIELD || (!item.isNull() && item.id == ITEM_SHIELD);
+        if (hasShield) {
+            Entity* attacker = source.getEntity();
+            bool frontal = true;
+            if (attacker) {
+                const float dx = attacker->x - x, dz = attacker->z - z;
+                const float len = sqrtf(dx * dx + dz * dz);
+                if (len > 0.001f) {
+                    const float lookX = -sinf(yRot * Mth::PI / 180.0f);
+                    const float lookZ =  cosf(yRot * Mth::PI / 180.0f);
+                    frontal = (dx / len) * lookX + (dz / len) * lookZ > 0.25f;
+                }
+            }
+            if (frontal) {
+                if (source.isProjectile()) dmg = 0;
+                else dmg = dmg * 3 / 10;
+                if (offhand.id == ITEM_SHIELD) {
+                    int loss = CustomEnchant::shieldBlockDurabilityLoss(&offhand, 1);
+                    offhand.data = (short)(offhand.data + loss);
+                    if (offhand.data >= offhand.getMaxDamage()) offhand = ItemInstance();
+                }
+            } else dmg = (1 + dmg) >> 1;
+        } else dmg = (1 + dmg) >> 1;
+    }
     dmg = getDamageAfterArmorAbsorb(source, dmg);
     dmg = getDamageAfterMagicAbsorb(source, dmg);
     causeFoodExhaustion(source.getFoodExhaustion());
@@ -440,6 +518,7 @@ ItemInstance* Player::getArmor(int slot) {
 void Player::attack(Entity* entity) {
     if (!entity->isAttackable()) return;
     int dmg = inventory->getAttackDamage(entity);
+    if (attackCooldown > 0) { dmg = dmg > 0 ? (dmg + 3) / 4 : dmg; }
     if (MobEffectInstance* e = getEffect(MobEffect::DAMAGE_BOOST)) dmg += (3 << e->amplifier);
     if (MobEffectInstance* e = getEffect(MobEffect::WEAKNESS))     dmg -= (2 << e->amplifier);
     int knockback = 0;
@@ -464,6 +543,10 @@ void Player::attack(Entity* entity) {
     }
     bool wasHurt = entity->hurt(DamageSource::playerAttack(this), dmg);
     if (wasHurt) {
+        ItemInstance* sel = inventory->getSelected();
+        attackCooldown = CustomEnchant::attackCooldownTicks(sel && !sel->isNull() ? sel : 0);
+        if (mob && CustomEnchant::swiftStrikeLevel(sel && !sel->isNull() ? sel : 0) > 0)
+            addEffect(MobEffectInstance(MobEffect::MOMENTUM, 60, 0));
         if (dmg >= 18 && this == (Player*)g_level.player) achievementAward(ACH_OVERKILL);
         if (knockback > 0) {
             entity->push(-sinf(yRot * Mth::PI / 180) * knockback * .5f, 0.1f,
@@ -582,6 +665,8 @@ void Player::hurtArmor(int dmg) {
     dmg = dmg / 4; if (dmg < 1) dmg = 1;
     for (int i = 0; i < NUM_ARMOR; i++) {
         if (!isArmorItem(armor[i])) continue;
+        if (CustomEnchant::enduranceLevel(&armor[i]) > 0 &&
+            sharedRandom.nextInt(100) < 20 * CustomEnchant::enduranceLevel(&armor[i])) continue;
         armor[i].hurt(dmg, this);
         if (armor[i].count == 0) armor[i].setNull();
     }

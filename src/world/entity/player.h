@@ -125,6 +125,9 @@ public:
 
     ItemInstance item;
     int useItemDuration;
+    int attackCooldown = 0;
+
+    ItemInstance offhand;
 
     bool isUsingItem() const        { return !item.isNull(); }
 
@@ -192,6 +195,11 @@ public:
 
     virtual void travel(float xs, float yf);
     void travelInner(float xs, float yf);
+
+    bool isGliding();
+    void applyGlide();
+    int  glideDamageTimer = 0;
+    int  glideBoostTimer  = 0;
 
 protected:
     virtual void addAdditonalSaveData(CompoundTag* tag);

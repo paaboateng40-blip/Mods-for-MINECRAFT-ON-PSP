@@ -34,6 +34,7 @@ const ArmorItem::ArmorMaterial ArmorItem::CHAIN  (15, 2, 5, 4, 1, 12);
 const ArmorItem::ArmorMaterial ArmorItem::IRON   (15, 2, 6, 5, 2, 9);
 const ArmorItem::ArmorMaterial ArmorItem::GOLD   (7,  2, 5, 3, 1, 25);
 const ArmorItem::ArmorMaterial ArmorItem::DIAMOND(33, 3, 8, 6, 3, 10);
+const ArmorItem::ArmorMaterial ArmorItem::NETHERITE(37, 3, 8, 6, 3, 15);
 
 int ArmorItem::ArmorMaterial::getTierItemId() const {
     if (this == &CLOTH)   return ITEM_LEATHER;
@@ -41,6 +42,7 @@ int ArmorItem::ArmorMaterial::getTierItemId() const {
     if (this == &GOLD)    return ITEM_GOLD_INGOT;
     if (this == &IRON)    return ITEM_IRON_INGOT;
     if (this == &DIAMOND) return ITEM_DIAMOND;
+    if (this == &NETHERITE) return ITEM_NETHERITE_INGOT;
     return -1;
 }
 

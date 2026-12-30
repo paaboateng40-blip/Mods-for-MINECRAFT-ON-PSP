@@ -22,7 +22,7 @@ public:
         int slotProtections[4];
     };
 
-    static const ArmorMaterial CLOTH, CHAIN, IRON, GOLD, DIAMOND;
+    static const ArmorMaterial CLOTH, CHAIN, IRON, GOLD, DIAMOND, NETHERITE;
 
     ArmorItem(short id, const ArmorMaterial& material, int slot, int icon);
 

@@ -253,6 +253,16 @@ enum TerrainTex {
     TEX_destroy_9 = 249,
     TEX_quartzblock_bottom = 251,
     TEX_hopper_top = 252,
+    TEX_purpur = 253,
+    TEX_purpur_top = 254,
+    TEX_purpur_pillar = 255,
+    TEX_shulkerBox = 250,
+    TEX_ancientdebris = 140,
+    TEX_ancientdebris_top = 222,
+    TEX_ancientdebris_bottom = 223,
+    TEX_netheriteblock = 239,
+    TEX_endrod = 47,
+    TEX_chorusplant = 207,
 };
 
 static inline int texCol(int t) { return t & 15; }

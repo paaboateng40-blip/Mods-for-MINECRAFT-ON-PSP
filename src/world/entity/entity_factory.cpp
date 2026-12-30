@@ -37,6 +37,10 @@
 #include "world/entity/ambient/bat.h"
 #include "world/entity/monster/witch.h"
 #include "world/entity/monster/wither_skeleton.h"
+#include "world/entity/monster/sky_phantom.h"
+#include "world/entity/monster/shulker.h"
+#include "world/entity/monster/shulker_bullet.h"
+#include "world/entity/area_effect_cloud.h"
 #include "world/entity/boss/wither_boss.h"
 #include "world/entity/boss/wither_skull.h"
 #include "world/entity/local_player.h"
@@ -78,6 +82,10 @@ Entity* createEntity(int typeId, Level* level) {
         case EntityTypes::IdBat:      return new Bat(level);
         case EntityTypes::IdWitch:    return new Witch(level);
         case EntityTypes::IdWitherSkeleton: return new WitherSkeleton(level);
+        case EntityTypes::IdSkyPhantom: return new SkyPhantom(level);
+        case EntityTypes::IdShulker:      return new Shulker(level);
+        case EntityTypes::IdShulkerBullet:return new ShulkerBullet(level);
+        case EntityTypes::IdAreaEffectCloud:return new AreaEffectCloud(level);
         case EntityTypes::IdWitherBoss: return new WitherBoss(level);
         case EntityTypes::IdWitherSkull: return new WitherSkull(level);
         case EntityTypes::IdFireball:      return new Fireball(level);
@@ -127,7 +135,8 @@ FITS(Arrow); FITS(Minecart); FITS(PrimedTnt);
 FITS(Painting); FITS(ItemFrame); FITS(FallingTile); FITS(TripodCamera); FITS(Boat);
 FITS(MushroomCow); FITS(Ghast); FITS(Blaze); FITS(LavaSlime); FITS(Fireball); FITS(SmallFireball); FITS(Enderman);
 FITS(FireworkRocket);
-FITS(Bat); FITS(Witch); FITS(WitherSkeleton); FITS(WitherBoss); FITS(WitherSkull);
+FITS(Bat); FITS(Witch); FITS(WitherSkeleton); FITS(WitherBoss); FITS(WitherSkull); FITS(SkyPhantom);
+FITS(Shulker); FITS(ShulkerBullet); FITS(AreaEffectCloud);
 #undef FITS
 #endif
 static_assert(sizeof(ItemEntity) <= Entity::DROP_SLOT && sizeof(ExperienceOrb) <= Entity::DROP_SLOT, "a drop outgrew DROP_SLOT");

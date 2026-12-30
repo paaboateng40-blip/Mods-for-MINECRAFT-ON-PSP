@@ -9,6 +9,10 @@
 #include "world/entity/entity.h"
 #include "world/entity/entity_factory.h"
 #include "world/entity/entity_types.h"
+#include "world/item/item.h"
+#include "world/item/item_instance.h"
+#include "world/item/enchantment/enchantment.h"
+#include "world/level/tile/entity/chest_tile_entity.h"
 
 #include <math.h>
 #include <new>
@@ -151,6 +155,123 @@ const Spike SpikeValA[8] = {
 struct EndDecor { int xo, zo; gen::Random pprandom; };
 EndDecor s_e;
 enum { E_ORES, E_ORES2, E_ORES3, E_FEATURES };
+
+static const int END_SHIP_ODDS = 160;
+static const int END_SHIP_MIN_DIST_SQ = 120 * 120;
+static const int END_CITY_ODDS = 110;
+static const int END_CITY_MIN_DIST_SQ = 100 * 100;
+
+static void endCityPlace(World* w, gen::Random& random, int xo, int zo) {
+    const int cx = xo + 8, cz = zo + 8;
+    const int y = gen::genTopSolidBlock(w, cx, cz);
+    if (y + 14 >= WORLD_H) return;
+
+    const int x0 = xo + 5, x1 = xo + 10;
+    const int z0 = zo + 5, z1 = zo + 10;
+    const int h = 9;
+
+    for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++)
+            gen::genSet(w, x, y, z, BLOCK_PURPUR_BLOCK);
+
+    for (int yy = y + 1; yy <= y + h; yy++)
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                const bool wall = (x == x0 || x == x1 || z == z0 || z == z1);
+                if (!wall) continue;
+                const bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                if (corner) {
+                    gen::genSet(w, x, yy, z, BLOCK_PURPUR_PILLAR);
+                    continue;
+                }
+                const bool door = (x == cx && z == z0) && yy <= y + 2;
+                if (door) continue;
+                gen::genSet(w, x, yy, z, BLOCK_PURPUR_BLOCK);
+            }
+
+    for (int x = x0 + 1; x <= x1 - 1; x++)
+        for (int z = z0 + 1; z <= z1 - 1; z++)
+            gen::genSet(w, x, y + h + 1, z, BLOCK_PURPUR_SLAB, 0);
+    for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++) {
+            const bool rim = (x == x0 || x == x1 || z == z0 || z == z1);
+            if (rim) gen::genSet(w, x, y + h + 2, z, BLOCK_PURPUR_PILLAR);
+        }
+
+    const int chestX = cx, chestY = y + 1, chestZ = cz + 1;
+    gen::genSet(w, chestX, chestY, chestZ, BLOCK_CHEST);
+    ChestTileEntity* chest = new (std::nothrow) ChestTileEntity();
+    if (chest) {
+        g_level.setTileEntity(chestX, chestY, chestZ, chest);
+        ItemInstance shells(ITEM_SHULKER_SHELL, 2, 0);
+        chest->container.setItem(0, &shells);
+        ItemInstance diamond(ITEM_DIAMOND, 1, 0);
+        chest->container.setItem(1, &diamond);
+        ItemInstance scrap(ITEM_NETHERITE_SCRAP, 2, 0);
+        chest->container.setItem(2, &scrap);
+        ItemInstance sword(ITEM_SWORD_NETHERITE, 1, 0);
+        sword.enchant(Enchantment::DAMAGE_BONUS, 1);
+        chest->container.setItem(3, &sword);
+        chest->isBonusChest = true;
+    }
+
+    addGenEntity(EntityTypes::IdShulker, cx - 1.5f, (float)(y + 1), cz - 1.5f, random.nextFloat() * 360);
+    (void)random;
+}
+
+static void endShipPlace(World* w, gen::Random& random, int xo, int zo) {
+    const int cx = xo + 8, cz = zo + 8;
+    const int topY = gen::genTopSolidBlock(w, cx, cz);
+    const int y = topY + 8 + random.nextInt(12);
+    if (y + 6 >= WORLD_H) return;
+
+    const int x0 = xo + 3, z0 = zo + 3;
+    const int x1 = xo + 12, z1 = zo + 12;
+
+    for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++) {
+            const bool rim = (x == x0 || x == x1 || z == z0 || z == z1);
+            gen::genSet(w, x, y, z, rim ? BLOCK_END_STONE : BLOCK_PLANKS);
+        }
+
+    for (int x = x0 + 1; x <= x1 - 1; x++)
+        for (int z = z0 + 1; z <= z1 - 1; z++)
+            gen::genSet(w, x, y, z, BLOCK_WOOD_SLAB, 0);
+
+    for (int y2 = y + 1; y2 <= y + 2; y2++)
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                const bool wall = (x == x0 || x == x1 || z == z0 || z == z1);
+                if (!wall) continue;
+                const bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                if (corner) continue;
+                const bool door = (x == cx && (z == z0 || z == z1)) ||
+                                  (z == cz && (x == x0 || x == x1));
+                if (door && y2 == y + 1) continue;
+                gen::genSet(w, x, y2, z, BLOCK_PLANKS);
+            }
+
+    const int corners[4][2] = { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } };
+    for (int i = 0; i < 4; i++) {
+        for (int y2 = y + 1; y2 <= y + 4; y2++)
+            gen::genSet(w, corners[i][0], y2, corners[i][1], BLOCK_END_STONE);
+        gen::genSet(w, corners[i][0], y + 5, corners[i][1], BLOCK_WOOD_SLAB, 0);
+    }
+
+    for (int x = cx - 1; x <= cx + 1; x++)
+        for (int z = cz - 1; z <= cz + 1; z++)
+            gen::genSet(w, x, y + 3, z, BLOCK_WOOD_SLAB, 0);
+
+    const int chestX = cx, chestY = y + 1, chestZ = cz;
+    gen::genSet(w, chestX, chestY, chestZ, BLOCK_CHEST);
+    ChestTileEntity* chest = new (std::nothrow) ChestTileEntity();
+    if (chest) {
+        g_level.setTileEntity(chestX, chestY, chestZ, chest);
+        ItemInstance elytra(ITEM_ELYTRA, 1, 0);
+        chest->container.setItem(0, &elytra);
+        chest->isBonusChest = true;
+    }
+}
 }
 
 bool endPostProcessPhase(World* w, int xt, int zt, int phase) {
@@ -185,5 +306,29 @@ bool endPostProcessPhase(World* w, int xt, int zt, int phase) {
         addGenEntity(EntityTypes::IdEnderDragon, 0, 128, 0, random.nextFloat() * 360);
 
     if (xo == -16 && zo == -16) endPodiumPlace(w, 0, 128 / 2, 0);
+
+    if (xo * xo + zo * zo > END_SHIP_MIN_DIST_SQ && random.nextInt(END_SHIP_ODDS) == 0)
+        endShipPlace(w, random, xo, zo);
+
+    if (xo * xo + zo * zo > END_CITY_MIN_DIST_SQ && random.nextInt(END_CITY_ODDS) == 0)
+        endCityPlace(w, random, xo, zo);
+
+    // chorus clusters: small plants on end stone
+    for (int i = 0; i < 2 && random.nextInt(3) == 0; i++) {
+        const int bx = xo * 16 + 2 + random.nextInt(12);
+        const int bz = zo * 16 + 2 + random.nextInt(12);
+        int cy = -1;
+        for (int y = 100; y > 40; y--) {
+            if (g_level.getTile(bx, y, bz) == BLOCK_END_STONE && g_level.getTile(bx, y + 1, bz) == 0
+                && g_level.getTile(bx, y + 2, bz) == 0) { cy = y + 1; break; }
+        }
+        if (cy > 0) {
+            const int h = 3 + random.nextInt(3);
+            for (int j = 0; j < h; j++) {
+                const unsigned char id = (j == h - 1) ? (unsigned char)BLOCK_CHORUS_FLOWER : (unsigned char)BLOCK_CHORUS_PLANT;
+                g_level.setTile(bx, cy + j, bz, id);
+            }
+        }
+    }
     return true;
 }

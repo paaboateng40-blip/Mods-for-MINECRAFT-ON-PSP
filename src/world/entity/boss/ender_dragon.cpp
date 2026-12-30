@@ -2,6 +2,7 @@
 #include "world/entity/boss/ender_dragon.h"
 #include "world/entity/boss/ender_crystal.h"
 #include "world/entity/boss/dragon_fireball.h"
+#include "world/entity/area_effect_cloud.h"
 #include "world/entity/experience_orb.h"
 #include "world/entity/local_player.h"
 #include "world/entity/entity_types.h"
@@ -442,6 +443,10 @@ void EnderDragon::aiStep() {
                         DragonFireball* ie = new DragonFireball(level, this, xdd, ydd, zdd);
                         ie->setPos(startingX, startingY, startingZ);
                         level->addEntity(ie);
+                    }
+                    if (Entity::hasFreeSlot() && tickCount % 3 == 0) {
+                        AreaEffectCloud* breath = new AreaEffectCloud(level, t->x, t->y + 1.0f, t->z, true);
+                        level->addEntity(breath);
                     }
                     m_fireballCharge = 0;
                     if (m_hasPath) while (!m_currentPath.isDone()) m_currentPath.next();

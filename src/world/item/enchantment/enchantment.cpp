@@ -14,6 +14,7 @@
 #include "world/item/enchantment/arrow_knockback_enchantment.h"
 #include "world/item/enchantment/arrow_fire_enchantment.h"
 #include "world/item/enchantment/arrow_infinite_enchantment.h"
+#include "world/item/enchantment/custom_enchantment.h"
 #include "world/item/item_instance.h"
 #include "world/item/item.h"
 #include "client/gui/strings.h"
@@ -47,6 +48,13 @@ void Enchantment::staticCtor() {
     new ArrowKnockbackEnchantment(49, FREQ_RARE);
     new ArrowFireEnchantment(50, FREQ_RARE);
     new ArrowInfiniteEnchantment(51, FREQ_VERY_RARE);
+    new SwiftStrikeEnchantment(22, FREQ_UNCOMMON);
+    new ReinforcedShieldEnchantment(23, FREQ_RARE);
+    new SoulSpeedEnchantment(24, FREQ_VERY_RARE);
+    new NetherFortitudeEnchantment(25, FREQ_RARE);
+    new VeinMinerEnchantment(26, FREQ_VERY_RARE);
+    new HeavyBladeEnchantment(27, FREQ_RARE);
+    new EnduranceEnchantment(28, FREQ_UNCOMMON);
     for (int i = 0; i < 256; i++)
         if (enchantments[i]) validEnchantments[validEnchantmentCount++] = enchantments[i];
 }

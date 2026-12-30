@@ -155,6 +155,8 @@ struct Item {
         compass_Id = 345, dye_powder_Id = 351, bone_Id = 352, map_Id = 358,
         seeds_pumpkin_Id = 361, seeds_melon_Id = 362, rotten_flesh_Id = 367, enderPearl_Id = 368,
         emerald_Id = 388, enchantedBook_Id = 403,
+        netheriteScrap_Id = 462, netheriteIngot_Id = 463,
+        sword_netherite_Id = 465, helmet_netherite_Id = 470, chestplate_netherite_Id = 471,
     };
 };
 

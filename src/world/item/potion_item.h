@@ -34,9 +34,9 @@ class BottleItem : public Item {
 public:
     explicit BottleItem(short id) : Item(id) {}
 
-    virtual bool isLiquidClipItem(short) const { return true; }
     virtual bool useOn(ItemInstance* item, Player* player, World* world, int x, int y, int z, int face,
                        float clickX, float clickY, float clickZ);
+    virtual void use(ItemInstance* item, Player* player, World* world);
 };
 
 #endif

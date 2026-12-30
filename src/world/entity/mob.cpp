@@ -2,6 +2,7 @@
 #include "client/achievements.h"
 #include "world/level/game_options.h"
 #include "world/item/enchantment/enchantment_helper.h"
+#include "world/item/enchantment/custom_enchantment.h"
 #include "world/level/tile/tile.h"
 #include "util/prof.h"
 #include "world/entity/mob.h"
@@ -316,8 +317,13 @@ void Mob::travel(float xs, float yf) {
             yd = 0.2f;
         }
 
-        yd -= 0.08f;
-        yd *= 0.98f;
+        if (MobEffectInstance* lev = getEffect(MobEffect::LEVITATION)) {
+            yd += 0.045f * (lev->amplifier + 1);
+            if (yd > 0.35f) yd = 0.35f;
+        } else {
+            yd -= 0.08f;
+            yd *= 0.98f;
+        }
 
         const float hdrag = friction * flySlowdown;
         xd *= hdrag;
@@ -475,6 +481,8 @@ float Mob::getWalkingSpeedModifier() {
         speed *= 1.0f + .2f * (e->amplifier + 1);
     if (MobEffectInstance* e = getEffect(MobEffect::MOVEMENT_SLOWDOWN))
         speed *= 1.0f - .15f * (e->amplifier + 1);
+    if (MobEffectInstance* e = getEffect(MobEffect::MOMENTUM))
+        speed *= 1.0f + .2f * (e->amplifier + 1);
     return speed;
 }
 
@@ -510,6 +518,7 @@ int Mob::getMaxFallDistance() {
 }
 
 void Mob::causeFallDamage(float dist) {
+    if (getEffect(MobEffect::LEVITATION)) return;
     if (MobEffectInstance* jump = getEffect(MobEffect::JUMP)) dist -= jump->amplifier + 1;
     int d = (int)ceilf(dist - 3.0f);
     if (d <= 0) return;
@@ -814,6 +823,10 @@ void Mob::actuallyHurt(const DamageSource& source, int dmg) {
 }
 
 int Mob::getDamageAfterMagicAbsorb(const DamageSource& source, int damage) {
+    if (source.msg == DamageSource::Wither && hasEffect(MobEffect::WITHER_RESISTANCE))
+        damage = damage * 2 / 3;
+    if (source.isFire() && CustomEnchant::netherFortitudeLevel(this) > 0)
+        damage = damage * 2 / 3;
     if (MobEffectInstance* e = getEffect(MobEffect::DAMAGE_RESISTANCE)) {
         int absorbValue = (e->amplifier + 1) * 5;
         int absorb = 25 - absorbValue;
@@ -845,6 +858,7 @@ int Mob::getDamageAfterArmorAbsorb(const DamageSource& source, int damage) {
 }
 
 void Mob::knockback(Entity* , int , float kxd, float kzd) {
+    if (CustomEnchant::netherFortitudeLevel(this) > 0) { kxd *= 0.9f; kzd *= 0.9f; }
     float len = sqrtf(kxd * kxd + kzd * kzd);
     float dd = (len > 0.0001f) ? 1.0f / len : 0.0f;
     const float pow = 0.4f;

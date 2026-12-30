@@ -139,6 +139,12 @@ enum { BLOCK_AIR = 0,
 
        BLOCK_BEETROOT = 244,
 
+       BLOCK_PURPUR_BLOCK = 245, BLOCK_PURPUR_PILLAR = 246,
+       BLOCK_PURPUR_SLAB = 247, BLOCK_PURPUR_SLAB_DOUBLE = 248,
+       BLOCK_PURPUR_STAIRS = 249, BLOCK_SHULKER_BOX = 250,
+       BLOCK_ANCIENT_DEBRIS = 251, BLOCK_NETHERITE_BLOCK = 252,
+       BLOCK_END_ROD = 253, BLOCK_CHORUS_PLANT = 254, BLOCK_CHORUS_FLOWER = 255,
+
        BLOCK_STAIRS_SPRUCE = 134, BLOCK_STAIRS_BIRCH = 135, BLOCK_STAIRS_JUNGLE = 136,
 
        BLOCK_BEACON = 138,
@@ -207,12 +213,13 @@ static inline bool isStairs(unsigned char id) {
         case BLOCK_STAIRS_SPRUCE: case BLOCK_STAIRS_BIRCH: case BLOCK_STAIRS_JUNGLE:
         case BLOCK_STAIRS_BRICK:  case BLOCK_STAIRS_STONE_BRICK:
         case BLOCK_STAIRS_SANDSTONE: case BLOCK_STAIRS_NETHER_BRICK:
-        case BLOCK_STAIRS_QUARTZ:
+        case BLOCK_STAIRS_QUARTZ: case BLOCK_PURPUR_STAIRS:
             return true;
         default: return false;
     }
 }
-static inline bool isSlab(unsigned char id)   { return id == BLOCK_SLAB || id == BLOCK_WOOD_SLAB; }
+static inline bool isSlab(unsigned char id)   { return id == BLOCK_SLAB || id == BLOCK_WOOD_SLAB ||
+                                                       id == BLOCK_PURPUR_SLAB; }
 
 static inline bool isPane(unsigned char id)   { return id == BLOCK_GLASS_PANE || id == BLOCK_IRON_BARS; }
 

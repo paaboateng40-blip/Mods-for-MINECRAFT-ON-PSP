@@ -53,7 +53,7 @@ void renderAllTileEntities(Level* level, float a) {
                 if (!isSign(tile)) { te->setRemoved(); continue; }
                 break;
             case TR_CHEST_RENDERER:
-                if (tile != BLOCK_CHEST && tile != BLOCK_TRAPPED_CHEST) { te->setRemoved(); continue; }
+                if (tile != BLOCK_CHEST && tile != BLOCK_TRAPPED_CHEST && tile != BLOCK_SHULKER_BOX) { te->setRemoved(); continue; }
                 break;
             case TR_MOB_SPAWNER_RENDERER:
                 if (tile != BLOCK_MOB_SPAWNER) { te->setRemoved(); continue; }

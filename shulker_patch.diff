@@ -1,0 +1,1747 @@
+diff --git a/README.md b/README.md
+index fd7c41d..658a472 100644
+--- a/README.md
++++ b/README.md
+@@ -331,6 +331,41 @@ The game itself is the same code everywhere. Each platform has its own small bac
+ what happened and on which console or phone. For questions and help there is the
+ [Discord](https://discord.gg/uQddmU7Vra).
+ 
++## Elytra, gliding and the End Ship
++
++This build adds a small gameplay patch on top of Java Edition 1.5.2:
++
++- **Elytra** (`item.452`): a chestplate-slot item with 432 durability and no armor
++  points. It appears in the *Tools, Weapons & Armor* creative tab.
++- **Gliding**: equip the Elytra, jump from a height, and hold forward to glide.
++  Gravity is reduced while airborne, forward speed builds with how steeply you dive,
++  and horizontal/vertical speeds are capped for PSP performance. Collision detection
++  is unchanged, so you still land and take fall damage normally. The Elytra loses 1
++  durability every 5 seconds of gliding (Unbreaking works).
++- **End Ship**: a small boat-shaped structure of planks, slabs and end stone now
++  generates rarely in the End, hovering above the terrain. Its chest contains one
++  Elytra. Ships spawn about once per 160 chunks (roughly one per 2.5 km²) at random
++  heights above the ground, never near the central island.
++- **Sky Phantom**: a large low-poly flying mob (`entity.44`). It circles players
++  within ~64 blocks and occasionally swoops at them. It spawns rarely as a natural
++  monster, despawns on Peaceful difficulty, and has a spawn egg in *Miscellaneous*.
++
++### Finding the Elytra
++
++Reach the End (`/end` or the stronghold portal). Fly outward from the main island
++and look for a small wooden ship floating above the void — each one has a chest
++with an Elytra inside. Because generation is deterministic per world seed, ships
++always appear in the same places for a given world.
++
++### Limitations
++
++- The Elytra icon is a simple placeholder sprite; the Sky Phantom uses a
++  low-poly box model with a small 64x32 texture.
++- Gliding is a simplified model: no pitch-based lift vector, no elytra durability
++  loss on hard landings, and speed caps are tuned for the PSP CPU.
++- The End Ship is a single-room structure without the vanilla ship's masts,
++  shields or treasure chests.
++
+ ## Credits
+ 
+ - [**Oreo**](https://github.com/Oreo80): help with the porting.
+diff --git a/data/images/gui/gui_blocks.png b/data/images/gui/gui_blocks.png
+index 0b4a4ad..c061280 100644
+Binary files a/data/images/gui/gui_blocks.png and b/data/images/gui/gui_blocks.png differ
+diff --git a/data/images/mob/phantom.png b/data/images/mob/phantom.png
+new file mode 100644
+index 0000000..3888796
+Binary files /dev/null and b/data/images/mob/phantom.png differ
+diff --git a/data/images/mob/shulker.png b/data/images/mob/shulker.png
+new file mode 100644
+index 0000000..2ff2e67
+Binary files /dev/null and b/data/images/mob/shulker.png differ
+diff --git a/sources.mk b/sources.mk
+index 3a1d69e..a9e5fad 100644
+--- a/sources.mk
++++ b/sources.mk
+@@ -265,6 +265,9 @@ GAME_SRCS = \
+ 	src/world/entity/ambient/bat.cpp \
+ 	src/world/entity/monster/witch.cpp \
+ 	src/world/entity/monster/wither_skeleton.cpp \
++	src/world/entity/monster/sky_phantom.cpp \
++	src/world/entity/monster/shulker.cpp \
++	src/world/entity/monster/shulker_bullet.cpp \
+ 	src/world/entity/boss/wither_boss.cpp \
+ 	src/world/entity/boss/wither_skull.cpp \
+ 	src/world/level/pathfinder/path.cpp \
+@@ -294,6 +297,8 @@ GAME_SRCS = \
+ 	src/client/renderer/entity/bat_renderer.cpp \
+ 	src/client/renderer/entity/witch_renderer.cpp \
+ 	src/client/renderer/entity/wither_renderer.cpp \
++	src/client/renderer/entity/sky_phantom_renderer.cpp \
++	src/client/renderer/entity/shulker_renderer.cpp \
+ 	src/client/renderer/entity/item_renderer.cpp \
+ 	src/client/renderer/entity/throwable_renderer.cpp \
+ 	src/client/renderer/entity/fishing_hook_renderer.cpp \
+diff --git a/src/client/gui/hud.cpp b/src/client/gui/hud.cpp
+index 122d042..e34d175 100644
+--- a/src/client/gui/hud.cpp
++++ b/src/client/gui/hud.cpp
+@@ -38,6 +38,7 @@
+ #endif
+ #include "client/gui/strings.h"
+ #include "world/level/tile/tile.h"
++#include "world/entity/entity_types.h"
+ #include "world/entity/boss/ender_dragon.h"
+ #include "world/entity/boss/wither_boss.h"
+ #include "world/level/dimension.h"
+@@ -514,10 +515,12 @@ const char* getBlockName(short id, short data) {
+                     case 19: return "Spawn Bat";
+                     case 45: return "Spawn Witch";
+                     case 48: return "Spawn Wither Skeleton";
++                    case EntityTypes::IdSkyPhantom: return "Spawn Sky Phantom";
+                     default: return "Spawn Egg";
+                 }
+ 
+             case ITEM_CAMERA: return "Camera";
++            case ITEM_ELYTRA: return "Elytra";
+             case ITEM_BEETROOT: return "Beetroot";
+             case ITEM_BEETROOT_SOUP: return "Beetroot Soup";
+             case ITEM_SEEDS_BEETROOT: return "Beetroot Seeds";
+@@ -574,6 +577,7 @@ const char* getBlockDescription(short id, unsigned char data) {
+             case ITEM_SKULL: return "Mob Heads can be placed as a decoration, or worn as a mask in the helmet slot.";
+             case ITEM_ITEM_FRAME: return "These are similar to a display case, and will display the item or block placed in it.";
+             case ITEM_CAMERA: return "Place it and use Paper on it to take a picture.";
++            case ITEM_ELYTRA: return "Worn in the chestplate slot. Jump from a height and hold forward to glide through the air.";
+ 
+             case ITEM_HELMET_CLOTH: case ITEM_HELMET_CHAIN: case ITEM_HELMET_IRON:
+             case ITEM_HELMET_DIAMOND: case ITEM_HELMET_GOLD:
+diff --git a/src/client/gui/strings.cpp b/src/client/gui/strings.cpp
+index d8f339d..445bd42 100644
+--- a/src/client/gui/strings.cpp
++++ b/src/client/gui/strings.cpp
+@@ -1069,6 +1069,13 @@ static const char* const kStrings[IDS_COUNT] = {
+     "Blacksmith",
+     "Wolf",
+     "Zombie",
++    "Shulker Shell",
++    "Purpur Block",
++    "Purpur Pillar",
++    "Purpur Slab",
++    "Purpur Stairs",
++    "Shulker Box",
++    "Levitation",
+ };
+ 
+ const char* getString(int id) { return id > 0 && id < IDS_COUNT ? kStrings[id] : 0; }
+diff --git a/src/client/gui/strings.h b/src/client/gui/strings.h
+index c76d1e2..d8044e9 100644
+--- a/src/client/gui/strings.h
++++ b/src/client/gui/strings.h
+@@ -1070,6 +1070,13 @@ enum StringId {
+     IDS_VILLAGER_SMITH,
+     IDS_WOLF,
+     IDS_ZOMBIE,
++    IDS_ITEM_SHULKER_SHELL,
++    IDS_TILE_PURPUR_BLOCK,
++    IDS_TILE_PURPUR_PILLAR,
++    IDS_TILE_PURPUR_SLAB,
++    IDS_TILE_PURPUR_STAIRS,
++    IDS_TILE_SHULKER_BOX,
++    IDS_POTION_LEVITATION,
+     IDS_COUNT
+ };
+ 
+diff --git a/src/client/renderer/entity/entity_render_dispatcher.cpp b/src/client/renderer/entity/entity_render_dispatcher.cpp
+index a0d2b56..bae2872 100644
+--- a/src/client/renderer/entity/entity_render_dispatcher.cpp
++++ b/src/client/renderer/entity/entity_render_dispatcher.cpp
+@@ -44,6 +44,8 @@ extern World g_world;
+ #include "client/renderer/entity/bat_renderer.h"
+ #include "client/renderer/entity/witch_renderer.h"
+ #include "client/renderer/entity/wither_renderer.h"
++#include "client/renderer/entity/sky_phantom_renderer.h"
++#include "client/renderer/entity/shulker_renderer.h"
+ #include "world/entity/entity.h"
+ #include "world/entity/local_player.h"
+ #include "world/entity/tripod_camera.h"
+@@ -104,6 +106,9 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
+     assign(ER_WITHER_SKELETON_RENDERER, new HumanoidRenderer("data/images/mob/skeleton_wither.png", true, 1.2f));
+     assign(ER_WITHER_BOSS_RENDERER, new WitherRenderer());
+     assign(ER_WITHER_SKULL_RENDERER, new WitherSkullRenderer());
++    assign(ER_PHANTOM_RENDERER, new SkyPhantomRenderer());
++    assign(ER_SHULKER_RENDERER, new ShulkerRenderer());
++    assign(ER_SHULKER_BULLET_RENDERER, new ItemSpriteRenderer());
+     for (int i = 0; i < MAX_RENDERERS; i++)
+         if (_renderers[i]) _renderers[i]->init(this);
+ }
+diff --git a/src/client/renderer/entity/shulker_renderer.cpp b/src/client/renderer/entity/shulker_renderer.cpp
+new file mode 100644
+index 0000000..c836b50
+--- /dev/null
++++ b/src/client/renderer/entity/shulker_renderer.cpp
+@@ -0,0 +1,49 @@
++
++#include "client/renderer/entity/shulker_renderer.h"
++#include "platform/dcache.h"
++#include "client/renderer/entity/mob_model.h"
++#include "world/entity/monster/shulker.h"
++#include "gpu/texture.h"
++#include <math.h>
++
++static const float PI = 3.14159265f, DEG2RAD = PI / 180.0f;
++
++enum { P_BODY, P_LID, P_COUNT };
++static MobPart parts[P_COUNT];
++static bool    g_built = false;
++static Texture g_tex;
++static bool    g_have = false;
++
++static void build() {
++    if (g_built) return;
++    g_built = true;
++
++    mobBuildBox(parts[P_BODY].base, -8, -8, -8,  8, 8,  8,  0, 0, 16, 16, 16, false, 0.0f);
++    mobBuildBox(parts[P_LID].base,  -8, -16, -8,  8, -8,  8,  0, 16, 16, 8, 16, false, 0.0f);
++
++    parts[P_BODY].px = 0;  parts[P_BODY].py = -8; parts[P_BODY].pz = 0;
++    parts[P_LID].px = 0;   parts[P_LID].py = -8;  parts[P_LID].pz = 0;
++
++    dcacheFlush(parts, sizeof(parts));
++}
++
++ShulkerRenderer::ShulkerRenderer() { shadowRadius = 0.5f; shadowStrength = 1.0f; }
++
++void ShulkerRenderer::render(Entity* e, float x, float y, float z, float rot, float a) {
++    if (!g_have) {
++        g_have = textureLoad16("data/images/mob/shulker.png", &g_tex, TEX_FMT_5551);
++        if (!g_have) return;
++    }
++    build();
++    Shulker* mob = (Shulker*)e;
++
++    const MobAnim m = mobAnimSetup(mob, rot, a);
++
++    const float open = (float)mob->peek / 16.0f;
++    parts[P_LID].xRot = -open * 0.55f;
++    parts[P_LID].yRot = 0.0f;
++    parts[P_BODY].xRot = parts[P_BODY].yRot = parts[P_BODY].zRot = 0.0f;
++
++    mobRenderParts(mob, parts, P_COUNT, &g_tex, x, y, z, m.bodyRot, a, 0xFFFFFFFFu,
++                   8.0f, 4.0f, 1.0f);
++}
+diff --git a/src/client/renderer/entity/shulker_renderer.h b/src/client/renderer/entity/shulker_renderer.h
+new file mode 100644
+index 0000000..75266d9
+--- /dev/null
++++ b/src/client/renderer/entity/shulker_renderer.h
+@@ -0,0 +1,10 @@
++
++#ifndef MCPSP_CLIENT_ENTITY_SHULKER_RENDERER_H
++#define MCPSP_CLIENT_ENTITY_SHULKER_RENDERER_H
++#include "client/renderer/entity/entity_renderer.h"
++class ShulkerRenderer : public EntityRenderer {
++public:
++    ShulkerRenderer();
++    virtual void render(Entity* entity, float x, float y, float z, float rot, float a);
++};
++#endif
+diff --git a/src/client/renderer/entity/sky_phantom_renderer.cpp b/src/client/renderer/entity/sky_phantom_renderer.cpp
+new file mode 100644
+index 0000000..daf20d0
+--- /dev/null
++++ b/src/client/renderer/entity/sky_phantom_renderer.cpp
+@@ -0,0 +1,79 @@
++
++#include "client/renderer/entity/sky_phantom_renderer.h"
++#include "platform/dcache.h"
++#include "client/renderer/entity/mob_model.h"
++#include "world/entity/monster/sky_phantom.h"
++#include "gpu/texture.h"
++#include <math.h>
++
++static const float PI = 3.14159265f, DEG2RAD = PI / 180.0f;
++
++enum { P_HEAD, P_BEAK, P_HORN0, P_HORN1, P_BODY, P_WING0, P_WING1, P_TAIL, P_TAIL2, P_COUNT };
++static MobPart parts[P_COUNT];
++static bool    g_built = false;
++static Texture g_tex;
++static bool    g_have = false;
++
++static void build() {
++    if (g_built) return;
++    g_built = true;
++
++    mobBuildBox(parts[P_HEAD].base,  -6, -13, -5,  6, -4,  5,  0,  0, 10,  8,  8, false, 0.0f);
++    mobBuildBox(parts[P_BEAK].base,  -2, -11, -9,  2, -8, -5, 16,  0,  4,  4,  3, false, 0.0f);
++    mobBuildBox(parts[P_HORN0].base, -7, -17,  1, -4, -12,  8, 32,  0,  2,  3,  2, false, 0.0f);
++    mobBuildBox(parts[P_HORN1].base,  4, -17,  1,  7, -12,  8, 32,  0,  2,  3,  2, true,  0.0f);
++    mobBuildBox(parts[P_BODY].base,  -4,  -4, -5,  4,  7,  5,  0,  8,  6, 10,  8, false, 0.0f);
++    mobBuildBox(parts[P_WING0].base, -46,  -1, -6, -3,  1,  6, 32,  8, 32,  4,  8, false, 0.0f);
++    mobBuildBox(parts[P_WING1].base,   3,  -1, -6, 46,  1,  6, 32,  8, 32,  4,  8, true,  0.0f);
++    mobBuildBox(parts[P_TAIL].base,   -1,   4,  2,  1, 12,  5,  0, 20,  2,  6,  3, false, 0.0f);
++    mobBuildBox(parts[P_TAIL2].base,  -1,  12,  4,  1, 18,  7,  0, 20,  2,  6,  3, false, 0.0f);
++
++    parts[P_HEAD].px = 0;   parts[P_HEAD].py = -8;  parts[P_HEAD].pz = 0;
++    parts[P_BEAK].px = 0;   parts[P_BEAK].py = -8;  parts[P_BEAK].pz = -5;
++    parts[P_HORN0].px = -5; parts[P_HORN0].py = -12; parts[P_HORN0].pz = 1;
++    parts[P_HORN1].px =  5; parts[P_HORN1].py = -12; parts[P_HORN1].pz = 1;
++    parts[P_BODY].px = 0;   parts[P_BODY].py = 1;   parts[P_BODY].pz = 0;
++    parts[P_WING0].px = -3; parts[P_WING0].py = 0;  parts[P_WING0].pz = 0;
++    parts[P_WING1].px =  3; parts[P_WING1].py = 0;  parts[P_WING1].pz = 0;
++    parts[P_TAIL].px = 0;   parts[P_TAIL].py = 4;   parts[P_TAIL].pz = 3;
++    parts[P_TAIL2].px = 0;  parts[P_TAIL2].py = 12; parts[P_TAIL2].pz = 5;
++
++    parts[P_HEAD].head = true;
++
++    dcacheFlush(parts, sizeof(parts));
++}
++
++SkyPhantomRenderer::SkyPhantomRenderer() { shadowRadius = 0.9f; shadowStrength = 1.0f; }
++
++void SkyPhantomRenderer::render(Entity* e, float x, float y, float z, float rot, float a) {
++    if (!g_have) {
++        g_have = textureLoad16("data/images/mob/phantom.png", &g_tex, TEX_FMT_5551);
++        if (!g_have) return;
++    }
++    build();
++    SkyPhantom* mob = (SkyPhantom*)e;
++
++    const MobAnim m = mobAnimSetup(mob, rot, a);
++    const float age = mob->tickCount + a;
++
++    const float flapAmp = mob->isSwooping() ? 0.9f : 0.55f;
++    const float flap = sinf(age * (mob->isSwooping() ? 1.6f : 0.8f)) * flapAmp;
++    parts[P_WING0].zRot =  flap;
++    parts[P_WING1].zRot = -flap;
++
++    const float sway = sinf(age * 0.11f);
++    parts[P_TAIL].yRot  =  sway * 0.18f;
++    parts[P_TAIL2].yRot =  sinf(age * 0.11f + 0.7f) * 0.3f;
++    parts[P_TAIL2].xRot = -0.15f;
++
++    const float pitch = m.pitch * 0.6f * DEG2RAD;
++    for (int i = 0; i < P_COUNT; i++) {
++        if (i == P_WING0 || i == P_WING1) parts[i].xRot = pitch * 0.5f;
++        else if (i == P_TAIL2)           parts[i].xRot = pitch - 0.15f;
++        else                              parts[i].xRot = pitch;
++        parts[i].yRot = (i == P_TAIL || i == P_TAIL2) ? parts[i].yRot : 0.0f;
++    }
++
++    mobRenderParts(mob, parts, P_COUNT, &g_tex, x, y, z, m.bodyRot, a, 0xFFFFFFFFu,
++                   8.0f, 4.0f, 1.0f);
++}
+diff --git a/src/client/renderer/entity/sky_phantom_renderer.h b/src/client/renderer/entity/sky_phantom_renderer.h
+new file mode 100644
+index 0000000..bf3d35e
+--- /dev/null
++++ b/src/client/renderer/entity/sky_phantom_renderer.h
+@@ -0,0 +1,10 @@
++
++#ifndef MCPSP_CLIENT_ENTITY_SKY_PHANTOM_RENDERER_H
++#define MCPSP_CLIENT_ENTITY_SKY_PHANTOM_RENDERER_H
++#include "client/renderer/entity/entity_renderer.h"
++class SkyPhantomRenderer : public EntityRenderer {
++public:
++    SkyPhantomRenderer();
++    virtual void render(Entity* entity, float x, float y, float z, float rot, float a);
++};
++#endif
+diff --git a/src/gpu/gui_atlas.h b/src/gpu/gui_atlas.h
+index 6b9b1e4..e01f96b 100644
+--- a/src/gpu/gui_atlas.h
++++ b/src/gpu/gui_atlas.h
+@@ -228,7 +228,7 @@ static const short kMobEffectIcon[32][2] = {
+     { 78, 86 },
+     { 98, 86 },
+     { 45, 87 },
+-    { -1, -1 },
++    { 86, 26 },
+     { -1, -1 },
+     { -1, -1 },
+     { -1, -1 },
+diff --git a/src/gpu/item_icons.h b/src/gpu/item_icons.h
+index 9cbf748..c726829 100644
+--- a/src/gpu/item_icons.h
++++ b/src/gpu/item_icons.h
+@@ -81,7 +81,7 @@ static const short kItemIcon[256] = {
+       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+-      -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
++      -1,   -1,   -1,   -1,  337,   -1,   -1,   -1,
+       76,  152,  164,  153,   -1,   -1,   -1,   -1,
+       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
+diff --git a/src/gpu/spawn_egg_colors.h b/src/gpu/spawn_egg_colors.h
+index 1034212..6dacd9d 100644
+--- a/src/gpu/spawn_egg_colors.h
++++ b/src/gpu/spawn_egg_colors.h
+@@ -34,6 +34,8 @@ static inline bool spawnEggColors(short data, unsigned int* base, unsigned int*
+         case 19: c1 = 0x4c3e30; c2 = 0x0f0f0f; break;
+         case 45: c1 = 0x340000; c2 = 0x51a03e; break;
+         case 48: c1 = 0x141414; c2 = 0x474d4d; break;
++        case 44: c1 = 0x3a4150; c2 = 0x8a97a8; break;
++        case 91: c1 = 0x5b2a86; c2 = 0x9b59d0; break;
+         default: *base = *spot = 0xFFFFFFFFu; return false;
+     }
+     *base = eggAbgr(c1);
+diff --git a/src/gpu/terrain_names.h b/src/gpu/terrain_names.h
+index 32d7ba8..8de943f 100644
+--- a/src/gpu/terrain_names.h
++++ b/src/gpu/terrain_names.h
+@@ -253,6 +253,10 @@ enum TerrainTex {
+     TEX_destroy_9 = 249,
+     TEX_quartzblock_bottom = 251,
+     TEX_hopper_top = 252,
++    TEX_purpur = 253,
++    TEX_purpur_top = 254,
++    TEX_purpur_pillar = 255,
++    TEX_shulkerBox = 250,
+ };
+ 
+ static inline int texCol(int t) { return t & 15; }
+diff --git a/src/world/effect/mob_effect.cpp b/src/world/effect/mob_effect.cpp
+index eadb08d..ce795c7 100644
+--- a/src/world/effect/mob_effect.cpp
++++ b/src/world/effect/mob_effect.cpp
+@@ -27,11 +27,12 @@ static const MobEffect kEffects[] = {
+     FX(MobEffect::WEAKNESS,          true,  0.5,  0x484d48, false, IDS_POTION_WEAKNESS),
+     FX(MobEffect::POISON,            true,  0.25, 0x4e9331, false, IDS_POTION_POISON),
+     FX(MobEffect::WITHER,            true,  0.25, 0x352a27, false, IDS_POTION_WITHER),
++    FX(MobEffect::LEVITATION,        false, 1.0,  0x9b59d0, false, IDS_POTION_LEVITATION),
+ };
+ #undef FX
+ 
+ const MobEffect* MobEffect::get(int id) {
+-    if (id < MOVEMENT_SPEED || id > WITHER) return 0;
++    if (id < MOVEMENT_SPEED || id > LEVITATION) return 0;
+     return &kEffects[id - MOVEMENT_SPEED];
+ }
+ 
+diff --git a/src/world/effect/mob_effect.h b/src/world/effect/mob_effect.h
+index 14e62ae..fa27006 100644
+--- a/src/world/effect/mob_effect.h
++++ b/src/world/effect/mob_effect.h
+@@ -13,7 +13,8 @@ public:
+         DAMAGE_BOOST = 5, HEAL = 6, HARM = 7, JUMP = 8, CONFUSION = 9,
+         REGENERATION = 10, DAMAGE_RESISTANCE = 11, FIRE_RESISTANCE = 12,
+         WATER_BREATHING = 13, INVISIBILITY = 14, BLINDNESS = 15, NIGHT_VISION = 16,
+-        HUNGER = 17, WEAKNESS = 18, POISON = 19, WITHER = 20
++        HUNGER = 17, WEAKNESS = 18, POISON = 19, WITHER = 20,
++        LEVITATION = 21
+     };
+ 
+     static const MobEffect* get(int id);
+diff --git a/src/world/entity/entity_factory.cpp b/src/world/entity/entity_factory.cpp
+index d58647c..750b497 100644
+--- a/src/world/entity/entity_factory.cpp
++++ b/src/world/entity/entity_factory.cpp
+@@ -37,6 +37,9 @@
+ #include "world/entity/ambient/bat.h"
+ #include "world/entity/monster/witch.h"
+ #include "world/entity/monster/wither_skeleton.h"
++#include "world/entity/monster/sky_phantom.h"
++#include "world/entity/monster/shulker.h"
++#include "world/entity/monster/shulker_bullet.h"
+ #include "world/entity/boss/wither_boss.h"
+ #include "world/entity/boss/wither_skull.h"
+ #include "world/entity/local_player.h"
+@@ -78,6 +81,9 @@ Entity* createEntity(int typeId, Level* level) {
+         case EntityTypes::IdBat:      return new Bat(level);
+         case EntityTypes::IdWitch:    return new Witch(level);
+         case EntityTypes::IdWitherSkeleton: return new WitherSkeleton(level);
++        case EntityTypes::IdSkyPhantom: return new SkyPhantom(level);
++        case EntityTypes::IdShulker:      return new Shulker(level);
++        case EntityTypes::IdShulkerBullet:return new ShulkerBullet(level);
+         case EntityTypes::IdWitherBoss: return new WitherBoss(level);
+         case EntityTypes::IdWitherSkull: return new WitherSkull(level);
+         case EntityTypes::IdFireball:      return new Fireball(level);
+@@ -127,7 +133,8 @@ FITS(Arrow); FITS(Minecart); FITS(PrimedTnt);
+ FITS(Painting); FITS(ItemFrame); FITS(FallingTile); FITS(TripodCamera); FITS(Boat);
+ FITS(MushroomCow); FITS(Ghast); FITS(Blaze); FITS(LavaSlime); FITS(Fireball); FITS(SmallFireball); FITS(Enderman);
+ FITS(FireworkRocket);
+-FITS(Bat); FITS(Witch); FITS(WitherSkeleton); FITS(WitherBoss); FITS(WitherSkull);
++FITS(Bat); FITS(Witch); FITS(WitherSkeleton); FITS(WitherBoss); FITS(WitherSkull); FITS(SkyPhantom);
++FITS(Shulker); FITS(ShulkerBullet);
+ #undef FITS
+ #endif
+ static_assert(sizeof(ItemEntity) <= Entity::DROP_SLOT && sizeof(ExperienceOrb) <= Entity::DROP_SLOT, "a drop outgrew DROP_SLOT");
+diff --git a/src/world/entity/entity_renderer_id.h b/src/world/entity/entity_renderer_id.h
+index 02b96f8..d336b0c 100644
+--- a/src/world/entity/entity_renderer_id.h
++++ b/src/world/entity/entity_renderer_id.h
+@@ -53,6 +53,9 @@ enum EntityRendererId {
+     ER_WITHER_SKELETON_RENDERER,
+     ER_WITHER_BOSS_RENDERER,
+     ER_WITHER_SKULL_RENDERER,
++    ER_PHANTOM_RENDERER,
++    ER_SHULKER_RENDERER,
++    ER_SHULKER_BULLET_RENDERER,
+ 
+     ER_COUNT
+ };
+diff --git a/src/world/entity/entity_types.h b/src/world/entity/entity_types.h
+index d1cfa8c..3d3081f 100644
+--- a/src/world/entity/entity_types.h
++++ b/src/world/entity/entity_types.h
+@@ -44,6 +44,7 @@ namespace EntityTypes {
+     const int IdGhast     = 41;
+     const int IdLavaSlime = 42;
+     const int IdBlaze     = 43;
++    const int IdSkyPhantom = 44;
+ 
+     const int IdBat            = 19;
+     const int IdWitch          = 45;
+@@ -83,6 +84,9 @@ namespace EntityTypes {
+ 
+     const int IdBoat = 90;
+ 
++    const int IdShulker      = 91,
++              IdShulkerBullet = 92;
++
+     const int IdFishingHook = 77;
+ }
+ 
+diff --git a/src/world/entity/mob.cpp b/src/world/entity/mob.cpp
+index 5e7b9ea..ba99412 100644
+--- a/src/world/entity/mob.cpp
++++ b/src/world/entity/mob.cpp
+@@ -316,8 +316,13 @@ void Mob::travel(float xs, float yf) {
+             yd = 0.2f;
+         }
+ 
+-        yd -= 0.08f;
+-        yd *= 0.98f;
++        if (MobEffectInstance* lev = getEffect(MobEffect::LEVITATION)) {
++            yd += 0.045f * (lev->amplifier + 1);
++            if (yd > 0.35f) yd = 0.35f;
++        } else {
++            yd -= 0.08f;
++            yd *= 0.98f;
++        }
+ 
+         const float hdrag = friction * flySlowdown;
+         xd *= hdrag;
+@@ -510,6 +515,7 @@ int Mob::getMaxFallDistance() {
+ }
+ 
+ void Mob::causeFallDamage(float dist) {
++    if (getEffect(MobEffect::LEVITATION)) return;
+     if (MobEffectInstance* jump = getEffect(MobEffect::JUMP)) dist -= jump->amplifier + 1;
+     int d = (int)ceilf(dist - 3.0f);
+     if (d <= 0) return;
+diff --git a/src/world/entity/mob_category.h b/src/world/entity/mob_category.h
+index 6ad85a8..1877c15 100644
+--- a/src/world/entity/mob_category.h
++++ b/src/world/entity/mob_category.h
+@@ -68,6 +68,8 @@ namespace MobCategory {
+             case EntityTypes::IdPigZombie:
+             case EntityTypes::IdGhast:
+             case EntityTypes::IdBlaze:
++            case EntityTypes::IdSkyPhantom:
++            case EntityTypes::IdShulker:
+             case EntityTypes::IdLavaSlime:
+             case EntityTypes::IdEnderman:
+             case EntityTypes::IdSilverfish:
+diff --git a/src/world/entity/mob_factory.cpp b/src/world/entity/mob_factory.cpp
+index 650f47a..f74f049 100644
+--- a/src/world/entity/mob_factory.cpp
++++ b/src/world/entity/mob_factory.cpp
+@@ -27,6 +27,8 @@
+ #include "world/entity/ambient/bat.h"
+ #include "world/entity/monster/witch.h"
+ #include "world/entity/monster/wither_skeleton.h"
++#include "world/entity/monster/sky_phantom.h"
++#include "world/entity/monster/shulker.h"
+ #include "world/entity/boss/wither_boss.h"
+ #include <cstdlib>
+ 
+@@ -66,6 +68,8 @@ Mob* createMob(int mobType, Level* level, int slotReserve) {
+         case EntityTypes::IdBat:      r = new Bat(level); break;
+         case EntityTypes::IdWitch:    r = new Witch(level); break;
+         case EntityTypes::IdWitherSkeleton: r = new WitherSkeleton(level); break;
++        case EntityTypes::IdSkyPhantom: r = new SkyPhantom(level); break;
++        case EntityTypes::IdShulker:    r = new Shulker(level); break;
+     }
+     return r;
+ }
+diff --git a/src/world/entity/monster/shulker.cpp b/src/world/entity/monster/shulker.cpp
+new file mode 100644
+index 0000000..eead9c2
+--- /dev/null
++++ b/src/world/entity/monster/shulker.cpp
+@@ -0,0 +1,114 @@
++
++#include "world/entity/monster/shulker.h"
++#include "world/entity/monster/shulker_bullet.h"
++#include "world/entity/entity_types.h"
++#include "world/entity/entity_renderer_id.h"
++#include "world/entity/local_player.h"
++#include "world/level/level.h"
++#include "world/level/chunk/chunk.h"
++#include "world/item/item.h"
++#include "world/difficulty.h"
++#include "util/mth.h"
++#include <cmath>
++
++Shulker::Shulker(Level* level) : Mob(level) {
++    xpReward = 5;
++    target = 0;
++    retargetTime = 0;
++    shootCooldown = 60 + sharedRandom.nextInt(60);
++    attachTimer = 0;
++    attachDir = -1;
++    peek = 0;
++
++    health = getMaxHealth();
++    entityRendererId = ER_SHULKER_RENDERER;
++    setSize(1, 1);
++    heightOffset = 0.0f;
++}
++
++int Shulker::getEntityTypeId() const { return EntityTypes::IdShulker; }
++int Shulker::getCreatureBaseType() const { return EntityTypes::BaseEnemy; }
++int Shulker::getArmorValue() { return 20; }
++
++static bool shulkerNeighborSolid(Level* level, int x, int y, int z, int dir) {
++    return level->isSolidTile(x + kFaceNeighbor[dir][0],
++                              y + kFaceNeighbor[dir][1],
++                              z + kFaceNeighbor[dir][2]);
++}
++
++void Shulker::updateAi() {
++    if (!level->isClientSide && level->getDifficulty() == Difficulty::PEACEFUL) { remove(); return; }
++    checkDespawn();
++    if (removed) return;
++
++    if (target && (target != level->player || !target->isAlive())) target = 0;
++    if (!target || retargetTime-- <= 0) {
++        target = level->getNearestAttackablePlayer(this, 16);
++        retargetTime = 40 + sharedRandom.nextInt(80);
++    }
++
++    const int bx = (int)floorf(x), by = (int)floorf(y), bz = (int)floorf(z);
++    if (++attachTimer >= 10) {
++        attachTimer = 0;
++        if (attachDir < 0 || attachDir > 5 || !shulkerNeighborSolid(level, bx, by, bz, attachDir)) {
++            attachDir = -1;
++            for (int d = 0; d < 6; d++)
++                if (shulkerNeighborSolid(level, bx, by, bz, d)) { attachDir = d; break; }
++        }
++    }
++
++    if (target) {
++        const float dx = target->x - x, dz = target->z - z;
++        yRot = yBodyRot = -atan2f(dx, dz) * 180.0f / Mth::PI;
++
++        const float dist = target->distanceTo(this);
++        const int wantPeek = (dist < 14.0f && canSee(target)) ? 16 : 0;
++        if (peek < wantPeek) peek++;
++        else if (peek > wantPeek) peek--;
++
++        if (shootCooldown > 0) shootCooldown--;
++        if (peek >= 12 && shootCooldown <= 0 && canSee(target) && dist < 16.0f) {
++            ShulkerBullet* bullet = new ShulkerBullet(level);
++            bullet->moveTo(x, y + 0.6f, z, yRot, 0);
++            const float ty = target->y + target->bbHeight * 0.5f;
++            float dx = target->x - bullet->x;
++            float dy = ty - bullet->y;
++            float dz = target->z - bullet->z;
++            float d = sqrtf(dx * dx + dy * dy + dz * dz);
++            if (d > 0.001f) {
++                const float s = 0.45f / d;
++                bullet->xd = dx * s + xd * 0.3f;
++                bullet->yd = dy * s;
++                bullet->zd = dz * s + zd * 0.3f;
++            }
++            bullet->ownerId = entityId;
++            level->addEntity(bullet);
++            shootCooldown = 70 + sharedRandom.nextInt(60);
++            level->playSound(this, "mob.silverfish.hurt", 0.6f, 1.6f);
++        }
++    } else {
++        if (peek > 0) peek--;
++        if (attachDir >= 0 && attachDir <= 5) {
++            const float nx = (float)kFaceNeighbor[attachDir][0];
++            const float nz = (float)kFaceNeighbor[attachDir][2];
++            if (nx != 0.0f || nz != 0.0f)
++                yRot = yBodyRot = -atan2f(nx, nz) * 180.0f / Mth::PI;
++        }
++    }
++
++    if (attachDir >= 0) { xd = 0.0f; yd = 0.0f; zd = 0.0f; }
++}
++
++void Shulker::travel(float xs, float yf) {
++    if (attachDir >= 0) return;
++    Mob::travel(xs, yf);
++}
++
++bool Shulker::canSpawn() {
++    return level->getDifficulty() > Difficulty::PEACEFUL;
++}
++
++void Shulker::dropDeathLoot(bool wasKilledByPlayer, int) {
++    if (wasKilledByPlayer)
++        spawnAtLocation(ITEM_SHULKER_SHELL, 1 + sharedRandom.nextInt(2));
++}
+diff --git a/src/world/entity/monster/shulker.h b/src/world/entity/monster/shulker.h
+new file mode 100644
+index 0000000..ef8018c
+--- /dev/null
++++ b/src/world/entity/monster/shulker.h
+@@ -0,0 +1,39 @@
++
++#ifndef MCPSP_WORLD_ENTITY_MONSTER_SHULKER_H
++#define MCPSP_WORLD_ENTITY_MONSTER_SHULKER_H
++
++#include "world/entity/mob.h"
++
++class LocalPlayer;
++
++class Shulker : public Mob {
++public:
++    Shulker(Level* level);
++
++    virtual int  getEntityTypeId() const;
++    virtual int  getCreatureBaseType() const;
++    virtual int  getMaxHealth() { return 30; }
++    virtual int  getArmorValue();
++    virtual void updateAi();
++    virtual void travel(float xs, float yf);
++    virtual bool canSpawn();
++    virtual int  getMaxSpawnClusterSize() { return 1; }
++    virtual bool isMonsterClass() { return true; }
++    virtual void dropDeathLoot(bool wasKilledByPlayer, int playerBonusLevel);
++
++    virtual const char* getAmbientSound() { return "mob.silverfish.idle"; }
++    virtual const char* getHurtSound()    { return "mob.silverfish.hurt"; }
++    virtual const char* getDeathSound()   { return "mob.silverfish.death"; }
++    virtual float getSoundVolume() { return 0.8f; }
++
++    int peek;       // 0..16 lid openness, used by the renderer
++    int attachDir;  // -1 = detached, otherwise index into kFaceNeighbor of the solid block it clings to
++
++private:
++    LocalPlayer* target;
++    int  retargetTime;
++    int  shootCooldown;
++    int  attachTimer;
++};
++
++#endif
+diff --git a/src/world/entity/monster/shulker_bullet.cpp b/src/world/entity/monster/shulker_bullet.cpp
+new file mode 100644
+index 0000000..27a9b7a
+--- /dev/null
++++ b/src/world/entity/monster/shulker_bullet.cpp
+@@ -0,0 +1,92 @@
++
++#include "world/entity/monster/shulker_bullet.h"
++#include "world/entity/entity_types.h"
++#include "world/entity/entity_renderer_id.h"
++#include "world/entity/local_player.h"
++#include "world/entity/mob.h"
++#include "world/item/item.h"
++#include "world/effect/mob_effect.h"
++#include "world/level/level.h"
++#include "world/level/world.h"
++#include "world/level/chunk/chunk.h"
++#include "client/player/player_state.h"
++#include "nbt/compound_tag.h"
++#include "util/mth.h"
++#include <cmath>
++
++static const float RAD = 180.0f / Mth::PI;
++
++ShulkerBullet::ShulkerBullet(Level* level) : Entity(level) {
++    ownerId = -1;
++    life = 0;
++    setSize(0.2f, 0.2f);
++    entityRendererId = ER_SHULKER_BULLET_RENDERER;
++}
++
++int ShulkerBullet::getEntityTypeId() const { return EntityTypes::IdShulkerBullet; }
++
++bool ShulkerBullet::getSpriteItem(short* id, short* data) const {
++    *id = ITEM_SHULKER_BULLET; *data = 0; return true;
++}
++
++void ShulkerBullet::addAdditonalSaveData(CompoundTag* tag) {
++    tag->putInt("Owner", ownerId);
++}
++
++void ShulkerBullet::readAdditionalSaveData(CompoundTag* tag) {
++    ownerId = tag->getInt("Owner");
++}
++
++void ShulkerBullet::tick() {
++    xOld = x; yOld = y; zOld = z;
++    baseTick();
++
++    if (level->player && level->player->isAlive()) {
++        LocalPlayer* p = level->player;
++        const float dx = p->x - x, dy = (p->y + p->bbHeight * 0.5f) - y, dz = p->z - z;
++        const float d = sqrtf(dx * dx + dy * dy + dz * dz);
++        if (d > 0.001f && d < 32.0f) {
++            const float s = 0.05f / d;
++            xd += dx * s; yd += dy * s; zd += dz * s;
++        }
++    }
++    const float sp = sqrtf(xd * xd + yd * yd + zd * zd);
++    if (sp > 0.55f) { const float k = 0.55f / sp; xd *= k; yd *= k; zd *= k; }
++
++    float nx = x + xd, ny = y + yd, nz = z + zd;
++    BlockHit tileHit = worldClip(level->w, x, y, z, nx, ny, nz, false, true);
++    if (tileHit.hit) {
++        nx = tileHit.x + tileHit.clickX;
++        ny = tileHit.y + tileHit.clickY;
++        nz = tileHit.z + tileHit.clickZ;
++    }
++
++    float sxd = nx - x, syd = ny - y, szd = nz - z;
++    const float dist = Mth::sqrt(sxd * sxd + syd * syd + szd * szd);
++    if (dist > 1e-6f) {
++        const float ux = sxd / dist, uy = syd / dist, uz = szd / dist;
++        float t = dist;
++        bool hitPlayer = false;
++        if (level->player && level->player->isAlive()) {
++            LocalPlayer* p = level->player;
++            const float pf = p->y - PLAYER_EYE;
++            AABB pbb(p->x - PLAYER_W * 0.5f, pf, p->z - PLAYER_W * 0.5f,
++                     p->x + PLAYER_W * 0.5f, pf + PLAYER_H, p->z + PLAYER_W * 0.5f);
++            if (pbb.grow(0.3f, 0.3f, 0.3f).clip(x, y, z, ux, uy, uz, dist, t)) hitPlayer = true;
++        }
++        if (hitPlayer) {
++            level->player->addEffect(MobEffectInstance(MobEffect::LEVITATION, 100, 0));
++            remove();
++            return;
++        }
++        if (tileHit.hit) { remove(); return; }
++    }
++
++    x += xd; y += yd; z += zd;
++    const float sd = Mth::sqrt(xd * xd + zd * zd);
++    yRot = atan2f(xd, zd) * RAD;
++    xRot = atan2f(yd, sd) * RAD;
++    setPos(x, y, z);
++
++    if (++life >= 200) remove();
++}
+diff --git a/src/world/entity/monster/shulker_bullet.h b/src/world/entity/monster/shulker_bullet.h
+new file mode 100644
+index 0000000..1181ab9
+--- /dev/null
++++ b/src/world/entity/monster/shulker_bullet.h
+@@ -0,0 +1,24 @@
++
++#ifndef MCPSP_WORLD_ENTITY_MONSTER_SHULKER_BULLET_H
++#define MCPSP_WORLD_ENTITY_MONSTER_SHULKER_BULLET_H
++
++#include "world/entity/entity.h"
++
++class ShulkerBullet : public Entity {
++public:
++    ShulkerBullet(Level* level);
++
++    virtual int  getEntityTypeId() const;
++    virtual void tick();
++    virtual bool isPickable() { return false; }
++    virtual bool hurt(const DamageSource&, int) { return false; }
++    virtual bool getSpriteItem(short* id, short* data) const;
++    virtual float getShadowHeightOffs() { return 0; }
++    virtual void addAdditonalSaveData(CompoundTag* tag);
++    virtual void readAdditionalSaveData(CompoundTag* tag);
++
++    int ownerId;
++    int life;
++};
++
++#endif
+diff --git a/src/world/entity/monster/sky_phantom.cpp b/src/world/entity/monster/sky_phantom.cpp
+new file mode 100644
+index 0000000..6fd2f7d
+--- /dev/null
++++ b/src/world/entity/monster/sky_phantom.cpp
+@@ -0,0 +1,112 @@
++
++#include "world/entity/monster/sky_phantom.h"
++#include "world/entity/entity_types.h"
++#include "world/entity/entity_renderer_id.h"
++#include "world/entity/local_player.h"
++#include "world/level/level.h"
++#include "world/difficulty.h"
++#include "util/mth.h"
++#include <cmath>
++
++SkyPhantom::SkyPhantom(Level* level) : FlyingMob(level) {
++    xpReward = 5;
++    target = 0;
++    retargetTime = 0;
++    swoopCooldown = 0;
++    swoopTime = 0;
++    oSwoopTime = 0;
++    attackCooldown = 0;
++    orbitAngle = sharedRandom.nextFloat() * 360.0f;
++    orbitDir = sharedRandom.nextInt(2) == 0 ? -1 : 1;
++    orbitRadius = 14.0f + sharedRandom.nextFloat() * 8.0f;
++
++    health = getMaxHealth();
++    entityRendererId = ER_PHANTOM_RENDERER;
++    setSize(3, 3);
++    heightOffset = 0.0f;
++}
++
++int SkyPhantom::getEntityTypeId() const { return EntityTypes::IdSkyPhantom; }
++int SkyPhantom::getCreatureBaseType() const { return EntityTypes::BaseEnemy; }
++
++void SkyPhantom::updateAi() {
++    if (!level->isClientSide && level->getDifficulty() == Difficulty::PEACEFUL) { remove(); return; }
++    checkDespawn();
++    if (removed) return;
++
++    oSwoopTime = swoopTime;
++    if (swoopTime > 0) swoopTime--;
++    if (swoopCooldown > 0) swoopCooldown--;
++    if (attackCooldown > 0) attackCooldown--;
++
++    if (target && (target != level->player || !target->isAlive())) target = 0;
++    if (!target || retargetTime-- <= 0) {
++        target = level->getNearestAttackablePlayer(this, 64);
++        retargetTime = 60 + sharedRandom.nextInt(120);
++    }
++
++    float wx, wy, wz;
++    float accel = 0.025f;
++
++    if (target) {
++        Entity* t = (Entity*)target;
++        const float px = t->x;
++        const float py = t->y + t->bbHeight * 0.5f;
++        const float pz = t->z;
++
++        if (swoopTime > 0) {
++            wx = px; wy = py - 0.5f; wz = pz;
++            accel = 0.06f;
++
++            const float ddx = px - x, ddy = (py - 0.5f) - y, ddz = pz - z;
++            const float dd = sqrtf(ddx * ddx + ddy * ddy + ddz * ddz);
++            if (dd < 1.6f && attackCooldown <= 0 && t->isAlive()) {
++                attackCooldown = 25;
++                t->hurt(DamageSource::mobAttack(this), 3);
++                level->playSound(this, "mob.bat.hurt", 0.6f, 1.4f);
++            }
++        } else {
++            if (swoopCooldown <= 0 && canSee(t) && sharedRandom.nextInt(70) == 0) {
++                swoopTime = 40;
++                swoopCooldown = 220 + sharedRandom.nextInt(260);
++                level->playSound(this, "mob.bat.takeoff", 0.5f, 1.3f + sharedRandom.nextFloat() * 0.4f);
++            }
++            orbitAngle += orbitDir * 0.085f;
++            if (sharedRandom.nextInt(200) == 0) {
++                orbitDir = -orbitDir;
++                orbitRadius = 12.0f + sharedRandom.nextFloat() * 10.0f;
++            }
++            wx = px + cosf(orbitAngle * Mth::PI / 180.0f) * orbitRadius;
++            wz = pz + sinf(orbitAngle * Mth::PI / 180.0f) * orbitRadius;
++            wy = py + 8.0f + 3.0f * sinf(orbitAngle * 0.5f * Mth::PI / 180.0f);
++        }
++    } else {
++        orbitAngle += orbitDir * 0.05f;
++        wx = x + cosf(orbitAngle * Mth::PI / 180.0f) * 20.0f;
++        wz = z + sinf(orbitAngle * Mth::PI / 180.0f) * 20.0f;
++        wy = y + 6.0f + 2.0f * sinf(tickCount * 0.05f);
++    }
++
++    float dx = wx - x, dy = wy - y, dz = wz - z;
++    const float dist = sqrtf(dx * dx + dy * dy + dz * dz);
++    if (dist > 0.001f) {
++        const float s = accel / dist;
++        xd += dx * s; yd += dy * s; zd += dz * s;
++    }
++
++    const float spd = sqrtf(xd * xd + yd * yd + zd * zd);
++    const float maxSpd = swoopTime > 0 ? 0.42f : 0.30f;
++    if (spd > maxSpd) {
++        const float k = maxSpd / spd;
++        xd *= k; yd *= k; zd *= k;
++    }
++
++    if (spd > 0.01f)
++        yBodyRot = yRot = -atan2f(xd, zd) * 180 / Mth::PI;
++    else
++        xRot = 0;
++}
++
++bool SkyPhantom::canSpawn() {
++    return level->getDifficulty() > Difficulty::PEACEFUL && !level->isDay() && FlyingMob::canSpawn();
++}
+diff --git a/src/world/entity/monster/sky_phantom.h b/src/world/entity/monster/sky_phantom.h
+new file mode 100644
+index 0000000..16799b3
+--- /dev/null
++++ b/src/world/entity/monster/sky_phantom.h
+@@ -0,0 +1,41 @@
++
++#ifndef MCPSP_WORLD_ENTITY_MONSTER_SKY_PHANTOM_H
++#define MCPSP_WORLD_ENTITY_MONSTER_SKY_PHANTOM_H
++
++#include "world/entity/flying_mob.h"
++
++class LocalPlayer;
++
++class SkyPhantom : public FlyingMob {
++public:
++    SkyPhantom(Level* level);
++
++    virtual int  getEntityTypeId() const;
++    virtual int  getCreatureBaseType() const;
++    virtual int  getMaxHealth() { return 20; }
++    virtual void updateAi();
++    virtual bool canSpawn();
++    virtual int  getMaxSpawnClusterSize() { return 1; }
++    virtual bool isMonsterClass() { return true; }
++
++    virtual const char* getAmbientSound() { return "mob.bat.idle"; }
++    virtual const char* getHurtSound()    { return "mob.bat.hurt"; }
++    virtual const char* getDeathSound()   { return "mob.bat.death"; }
++    virtual float getSoundVolume() { return 0.6f; }
++
++    bool isSwooping() const { return swoopTime > 0; }
++
++    int swoopTime;
++    int oSwoopTime;
++    int attackCooldown;
++
++private:
++    LocalPlayer* target;
++    int  retargetTime;
++    int  swoopCooldown;
++    float orbitAngle;
++    float orbitRadius;
++    int  orbitDir;
++};
++
++#endif
+diff --git a/src/world/entity/player.cpp b/src/world/entity/player.cpp
+index 2b37f56..33cc9a7 100644
+--- a/src/world/entity/player.cpp
++++ b/src/world/entity/player.cpp
+@@ -13,6 +13,7 @@
+ #include "client/renderer/particle.h"
+ #include "client/gui/hud.h"
+ #include "world/item/item.h"
++#include "world/item/armor_item.h"
+ #include "util/mth.h"
+ #include "world/level/chunk/chunk.h"
+ #include <cmath>
+@@ -88,7 +89,12 @@ void Player::travel(float xs, float yf) {
+ }
+ 
+ void Player::travelInner(float xs, float yf) {
+-    if (!flying) { Mob::travel(xs, yf); return; }
++    if (!flying) {
++        const bool gliding = isGliding();
++        Mob::travel(xs, yf);
++        if (gliding) applyGlide();
++        return;
++    }
+ 
+     const float yd0 = yd, fly0 = flyingSpeed;
+     flyingSpeed = 0.05f;
+@@ -97,7 +103,44 @@ void Player::travelInner(float xs, float yf) {
+     flyingSpeed = fly0;
+ }
+ 
++bool Player::isGliding() {
++    if (onGround || riding || flying || isInWater() || isInLava() || yd >= 0.0f) return false;
++    const ItemInstance& chest = armor[ArmorItem::SLOT_TORSO];
++    return !chest.isNull() && chest.id == ITEM_ELYTRA;
++}
++
++void Player::applyGlide() {
++    const float DEG = Mth::PI / 180.0f;
++    const float cp = cosf(xRot * DEG), sp = sinf(xRot * DEG);
++    const float cy = cosf(yRot * DEG), sy = sinf(yRot * DEG);
++    const float fx = -cp * sy, fy = sp, fz = cp * cy;
++
++    yd += 0.08f * 0.85f;
++    if (yd < -0.35f) yd = -0.35f;
++
++    float dive = -fy;
++    if (dive < -0.4f) dive = -0.4f;
++    if (dive > 1.0f)  dive =  1.0f;
++    const float accel = 0.030f * (0.45f + 0.85f * dive);
++
++    xd += fx * accel;
++    yd += fy * accel * 0.5f;
++    zd += fz * accel;
++
++    const float hs = sqrtf(xd * xd + zd * zd);
++    if (hs > 0.45f) { const float s = 0.45f / hs; xd *= s; zd *= s; }
++    if (yd >  0.45f) yd =  0.45f;
++    if (yd < -0.35f) yd = -0.35f;
++
++    if (++glideDamageTimer >= 100) {
++        glideDamageTimer = 0;
++        armor[ArmorItem::SLOT_TORSO].hurt(1, this);
++        if (armor[ArmorItem::SLOT_TORSO].count <= 0) armor[ArmorItem::SLOT_TORSO].setNull();
++    }
++}
++
+ void Player::causeFallDamage(float dist) {
++    if (getEffect(MobEffect::LEVITATION)) return;
+     if (MobEffectInstance* jump = getEffect(MobEffect::JUMP)) dist -= jump->amplifier + 1;
+     int dmg = (int)ceilf(dist - 3.0f);
+     if (dmg <= 0) return;
+diff --git a/src/world/entity/player.h b/src/world/entity/player.h
+index cecdc1e..de56cb7 100644
+--- a/src/world/entity/player.h
++++ b/src/world/entity/player.h
+@@ -193,6 +193,10 @@ public:
+     virtual void travel(float xs, float yf);
+     void travelInner(float xs, float yf);
+ 
++    bool isGliding();
++    void applyGlide();
++    int  glideDamageTimer = 0;
++
+ protected:
+     virtual void addAdditonalSaveData(CompoundTag* tag);
+     virtual void readAdditionalSaveData(CompoundTag* tag);
+diff --git a/src/world/item/crafting/recipes.cpp b/src/world/item/crafting/recipes.cpp
+index 7c37c11..bf3ab54 100644
+--- a/src/world/item/crafting/recipes.cpp
++++ b/src/world/item/crafting/recipes.cpp
+@@ -684,6 +684,23 @@ Recipes::Recipes() {
+                     "## ",
+                     "###", { INST('#', BLOCK_SANDSTONE, SANDSTONE_PLAIN) });
+ 
++    addShapedRecipe(ItemInstance(BLOCK_PURPUR_STAIRS, 4, 0),
++                    "#  ",
++                    "## ",
++                    "###", { TILE('#', BLOCK_PURPUR_BLOCK) });
++    addShapedRecipe(ItemInstance(BLOCK_PURPUR_SLAB, 6, 0),
++                    "###", { TILE('#', BLOCK_PURPUR_BLOCK) });
++    addShapedRecipe(ItemInstance(BLOCK_PURPUR_PILLAR, 1, 0),
++                    "#",
++                    "#", { TILE('#', BLOCK_PURPUR_BLOCK) });
++    addShapedRecipe(ItemInstance(BLOCK_PURPUR_BLOCK, 1, 0),
++                    "##",
++                    "##", { TILE('#', BLOCK_PURPUR_PILLAR) });
++
++    addShapelessRecipe(ItemInstance(BLOCK_SHULKER_BOX, 1, 0),
++        { ItemInstance(BLOCK_CHEST, 1, 0), ItemInstance(ITEM_SHULKER_SHELL, 1, 0),
++          ItemInstance(ITEM_SHULKER_SHELL, 1, 0) });
++
+     addShapedRecipe(ItemInstance(ITEM_PAINTING, 1, 0),
+                     "###",
+                     "#X#",
+diff --git a/src/world/item/creative_items.cpp b/src/world/item/creative_items.cpp
+index 28ae445..0786b6b 100644
+--- a/src/world/item/creative_items.cpp
++++ b/src/world/item/creative_items.cpp
+@@ -156,6 +156,10 @@ const CreativeEntry kTools[] = {
+     E(ITEM_HOE_DIAMOND),
+     E(ITEM_FIRE_CHARGE),
+     E(ITEM_CLOCK), E(ITEM_SHEARS), E(ITEM_FISHING_ROD), E(ITEM_CARROT_ON_A_STICK),
++    E(ITEM_ELYTRA),
++    E(ITEM_SHULKER_SHELL),
++    E(BLOCK_PURPUR_BLOCK), E(BLOCK_PURPUR_PILLAR), E(BLOCK_PURPUR_SLAB),
++    E(BLOCK_PURPUR_STAIRS), E(BLOCK_SHULKER_BOX),
+ 
+     EB(0),
+     EB(1),
+@@ -260,6 +264,8 @@ const CreativeEntry kMisc[] = {
+     EA(ITEM_SPAWN_EGG, EntityTypes::IdMushroomCow),
+     EA(ITEM_SPAWN_EGG, EntityTypes::IdOcelot),
+     EA(ITEM_SPAWN_EGG, EntityTypes::IdVillager),
++    EA(ITEM_SPAWN_EGG, EntityTypes::IdSkyPhantom),
++    EA(ITEM_SPAWN_EGG, EntityTypes::IdShulker),
+ };
+ 
+ #undef E
+diff --git a/src/world/item/item.cpp b/src/world/item/item.cpp
+index 9419a53..5a750a9 100644
+--- a/src/world/item/item.cpp
++++ b/src/world/item/item.cpp
+@@ -145,6 +145,9 @@ void Item::initItems() {
+     new ArmorItem(ITEM_LEGGINGS_GOLD,    ArmorItem::GOLD,    ArmorItem::SLOT_LEGS,  ic(4, 2));
+     new ArmorItem(ITEM_BOOTS_GOLD,       ArmorItem::GOLD,    ArmorItem::SLOT_FEET,  ic(4, 3));
+ 
++    static const ArmorItem::ArmorMaterial ELYTRA_MATERIAL(64, 0, 0, 0, 0, 15);
++    new ArmorItem(ITEM_ELYTRA, ELYTRA_MATERIAL, ArmorItem::SLOT_TORSO, ic(15, 15));
++
+     new FoodItem(ITEM_APPLE,           4, false, ic(10, 0), .3f);
+     new FoodItem(ITEM_BREAD,           5, false, ic(9,  2), .6f);
+     new BowlFoodItem(ITEM_MUSHROOM_STEW, 6,       ic(8,  4));
+@@ -193,6 +196,9 @@ void Item::initItems() {
+     new WaterLilyItem(BLOCK_WATERLILY);
+     new SlabItem(BLOCK_SLAB, BLOCK_DOUBLE_SLAB);
+     new SlabItem(BLOCK_WOOD_SLAB, BLOCK_WOOD_SLAB_DOUBLE);
++    new SlabItem(BLOCK_PURPUR_SLAB, BLOCK_PURPUR_SLAB_DOUBLE);
++    new SimpleItem(ITEM_SHULKER_SHELL,  340);
++    new SimpleItem(ITEM_SHULKER_BULLET, 341);
+     new TileItem(ITEM_REEDS, BLOCK_REEDS, ic(11, 1));
+     new SimpleItem(ITEM_PAPER,          ic(10, 3));
+     new BookItem(ITEM_BOOK,             ic(11, 3));
+diff --git a/src/world/item/item.h b/src/world/item/item.h
+index 52e6ad1..e7da703 100644
+--- a/src/world/item/item.h
++++ b/src/world/item/item.h
+@@ -147,11 +147,15 @@ enum {
+     ITEM_NETHER_BRICK   = 405,
+     ITEM_NETHER_QUARTZ  = 406,
+     ITEM_CAMERA         = 456,
++    ITEM_ELYTRA         = 452,
+ 
+     ITEM_BEETROOT       = 457,
+     ITEM_SEEDS_BEETROOT = 458,
+     ITEM_BEETROOT_SOUP  = 459,
+ 
++    ITEM_SHULKER_SHELL  = 460,
++    ITEM_SHULKER_BULLET = 461,
++
+     ITEM_RECORD_13      = 2256, ITEM_RECORD_CAT    = 2257, ITEM_RECORD_BLOCKS  = 2258,
+     ITEM_RECORD_CHIRP   = 2259, ITEM_RECORD_FAR    = 2260, ITEM_RECORD_MALL    = 2261,
+     ITEM_RECORD_MELLOHI = 2262, ITEM_RECORD_STAL   = 2263, ITEM_RECORD_STRAD   = 2264,
+diff --git a/src/world/item/use_description_ids.cpp b/src/world/item/use_description_ids.cpp
+index e004ee7..e84b3a3 100644
+--- a/src/world/item/use_description_ids.cpp
++++ b/src/world/item/use_description_ids.cpp
+@@ -512,12 +512,12 @@ const unsigned short g_tileDescriptionIds[256] = {
+     IDS_NONE,
+     IDS_NONE,
+     IDS_NONE,
+-    IDS_NONE,
+-    IDS_NONE,
+-    IDS_NONE,
+-    IDS_NONE,
+-    IDS_NONE,
+-    IDS_NONE,
++    IDS_TILE_PURPUR_BLOCK,
++    IDS_TILE_PURPUR_PILLAR,
++    IDS_TILE_PURPUR_SLAB,
++    IDS_TILE_PURPUR_SLAB,
++    IDS_TILE_PURPUR_STAIRS,
++    IDS_TILE_SHULKER_BOX,
+     IDS_NONE,
+     IDS_NONE,
+     IDS_NONE,
+@@ -989,7 +989,7 @@ const unsigned short g_itemDescriptionIds[256] = {
+     IDS_NONE,
+     IDS_NONE,
+     IDS_NONE,
+-    IDS_NONE,
++    IDS_ITEM_SHULKER_SHELL,
+     IDS_NONE,
+     IDS_NONE,
+     IDS_NONE,
+diff --git a/src/world/level/chunk/chunk.h b/src/world/level/chunk/chunk.h
+index 25142d4..be80c52 100644
+--- a/src/world/level/chunk/chunk.h
++++ b/src/world/level/chunk/chunk.h
+@@ -139,6 +139,10 @@ enum { BLOCK_AIR = 0,
+ 
+        BLOCK_BEETROOT = 244,
+ 
++       BLOCK_PURPUR_BLOCK = 245, BLOCK_PURPUR_PILLAR = 246,
++       BLOCK_PURPUR_SLAB = 247, BLOCK_PURPUR_SLAB_DOUBLE = 248,
++       BLOCK_PURPUR_STAIRS = 249, BLOCK_SHULKER_BOX = 250,
++
+        BLOCK_STAIRS_SPRUCE = 134, BLOCK_STAIRS_BIRCH = 135, BLOCK_STAIRS_JUNGLE = 136,
+ 
+        BLOCK_BEACON = 138,
+@@ -207,12 +211,13 @@ static inline bool isStairs(unsigned char id) {
+         case BLOCK_STAIRS_SPRUCE: case BLOCK_STAIRS_BIRCH: case BLOCK_STAIRS_JUNGLE:
+         case BLOCK_STAIRS_BRICK:  case BLOCK_STAIRS_STONE_BRICK:
+         case BLOCK_STAIRS_SANDSTONE: case BLOCK_STAIRS_NETHER_BRICK:
+-        case BLOCK_STAIRS_QUARTZ:
++        case BLOCK_STAIRS_QUARTZ: case BLOCK_PURPUR_STAIRS:
+             return true;
+         default: return false;
+     }
+ }
+-static inline bool isSlab(unsigned char id)   { return id == BLOCK_SLAB || id == BLOCK_WOOD_SLAB; }
++static inline bool isSlab(unsigned char id)   { return id == BLOCK_SLAB || id == BLOCK_WOOD_SLAB ||
++                                                       id == BLOCK_PURPUR_SLAB; }
+ 
+ static inline bool isPane(unsigned char id)   { return id == BLOCK_GLASS_PANE || id == BLOCK_IRON_BARS; }
+ 
+diff --git a/src/world/level/levelgen/gen_end_decorate.cpp b/src/world/level/levelgen/gen_end_decorate.cpp
+index c9e557f..c925e92 100644
+--- a/src/world/level/levelgen/gen_end_decorate.cpp
++++ b/src/world/level/levelgen/gen_end_decorate.cpp
+@@ -9,6 +9,9 @@
+ #include "world/entity/entity.h"
+ #include "world/entity/entity_factory.h"
+ #include "world/entity/entity_types.h"
++#include "world/item/item.h"
++#include "world/item/item_instance.h"
++#include "world/level/tile/entity/chest_tile_entity.h"
+ 
+ #include <math.h>
+ #include <new>
+@@ -151,6 +154,118 @@ const Spike SpikeValA[8] = {
+ struct EndDecor { int xo, zo; gen::Random pprandom; };
+ EndDecor s_e;
+ enum { E_ORES, E_ORES2, E_ORES3, E_FEATURES };
++
++static const int END_SHIP_ODDS = 160;
++static const int END_SHIP_MIN_DIST_SQ = 120 * 120;
++static const int END_CITY_ODDS = 110;
++static const int END_CITY_MIN_DIST_SQ = 100 * 100;
++
++static void endCityPlace(World* w, gen::Random& random, int xo, int zo) {
++    const int cx = xo + 8, cz = zo + 8;
++    const int y = gen::genTopSolidBlock(w, cx, cz);
++    if (y + 14 >= WORLD_H) return;
++
++    const int x0 = xo + 5, x1 = xo + 10;
++    const int z0 = zo + 5, z1 = zo + 10;
++    const int h = 9;
++
++    for (int x = x0; x <= x1; x++)
++        for (int z = z0; z <= z1; z++)
++            gen::genSet(w, x, y, z, BLOCK_PURPUR_BLOCK);
++
++    for (int yy = y + 1; yy <= y + h; yy++)
++        for (int x = x0; x <= x1; x++)
++            for (int z = z0; z <= z1; z++) {
++                const bool wall = (x == x0 || x == x1 || z == z0 || z == z1);
++                if (!wall) continue;
++                const bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
++                if (corner) {
++                    gen::genSet(w, x, yy, z, BLOCK_PURPUR_PILLAR);
++                    continue;
++                }
++                const bool door = (x == cx && z == z0) && yy <= y + 2;
++                if (door) continue;
++                gen::genSet(w, x, yy, z, BLOCK_PURPUR_BLOCK);
++            }
++
++    for (int x = x0 + 1; x <= x1 - 1; x++)
++        for (int z = z0 + 1; z <= z1 - 1; z++)
++            gen::genSet(w, x, y + h + 1, z, BLOCK_PURPUR_SLAB, 0);
++    for (int x = x0; x <= x1; x++)
++        for (int z = z0; z <= z1; z++) {
++            const bool rim = (x == x0 || x == x1 || z == z0 || z == z1);
++            if (rim) gen::genSet(w, x, y + h + 2, z, BLOCK_PURPUR_PILLAR);
++        }
++
++    const int chestX = cx, chestY = y + 1, chestZ = cz + 1;
++    gen::genSet(w, chestX, chestY, chestZ, BLOCK_CHEST);
++    ChestTileEntity* chest = new (std::nothrow) ChestTileEntity();
++    if (chest) {
++        g_level.setTileEntity(chestX, chestY, chestZ, chest);
++        ItemInstance shells(ITEM_SHULKER_SHELL, 2, 0);
++        chest->container.setItem(0, &shells);
++        ItemInstance diamond(ITEM_DIAMOND, 1, 0);
++        chest->container.setItem(1, &diamond);
++        chest->isBonusChest = true;
++    }
++
++    addGenEntity(EntityTypes::IdShulker, cx - 1.5f, (float)(y + 1), cz - 1.5f, random.nextFloat() * 360);
++    (void)random;
++}
++
++static void endShipPlace(World* w, gen::Random& random, int xo, int zo) {
++    const int cx = xo + 8, cz = zo + 8;
++    const int topY = gen::genTopSolidBlock(w, cx, cz);
++    const int y = topY + 8 + random.nextInt(12);
++    if (y + 6 >= WORLD_H) return;
++
++    const int x0 = xo + 3, z0 = zo + 3;
++    const int x1 = xo + 12, z1 = zo + 12;
++
++    for (int x = x0; x <= x1; x++)
++        for (int z = z0; z <= z1; z++) {
++            const bool rim = (x == x0 || x == x1 || z == z0 || z == z1);
++            gen::genSet(w, x, y, z, rim ? BLOCK_END_STONE : BLOCK_PLANKS);
++        }
++
++    for (int x = x0 + 1; x <= x1 - 1; x++)
++        for (int z = z0 + 1; z <= z1 - 1; z++)
++            gen::genSet(w, x, y, z, BLOCK_WOOD_SLAB, 0);
++
++    for (int y2 = y + 1; y2 <= y + 2; y2++)
++        for (int x = x0; x <= x1; x++)
++            for (int z = z0; z <= z1; z++) {
++                const bool wall = (x == x0 || x == x1 || z == z0 || z == z1);
++                if (!wall) continue;
++                const bool corner = (x == x0 || x == x1) && (z == z0 || z == z1);
++                if (corner) continue;
++                const bool door = (x == cx && (z == z0 || z == z1)) ||
++                                  (z == cz && (x == x0 || x == x1));
++                if (door && y2 == y + 1) continue;
++                gen::genSet(w, x, y2, z, BLOCK_PLANKS);
++            }
++
++    const int corners[4][2] = { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } };
++    for (int i = 0; i < 4; i++) {
++        for (int y2 = y + 1; y2 <= y + 4; y2++)
++            gen::genSet(w, corners[i][0], y2, corners[i][1], BLOCK_END_STONE);
++        gen::genSet(w, corners[i][0], y + 5, corners[i][1], BLOCK_WOOD_SLAB, 0);
++    }
++
++    for (int x = cx - 1; x <= cx + 1; x++)
++        for (int z = cz - 1; z <= cz + 1; z++)
++            gen::genSet(w, x, y + 3, z, BLOCK_WOOD_SLAB, 0);
++
++    const int chestX = cx, chestY = y + 1, chestZ = cz;
++    gen::genSet(w, chestX, chestY, chestZ, BLOCK_CHEST);
++    ChestTileEntity* chest = new (std::nothrow) ChestTileEntity();
++    if (chest) {
++        g_level.setTileEntity(chestX, chestY, chestZ, chest);
++        ItemInstance elytra(ITEM_ELYTRA, 1, 0);
++        chest->container.setItem(0, &elytra);
++        chest->isBonusChest = true;
++    }
++}
+ }
+ 
+ bool endPostProcessPhase(World* w, int xt, int zt, int phase) {
+@@ -185,5 +300,11 @@ bool endPostProcessPhase(World* w, int xt, int zt, int phase) {
+         addGenEntity(EntityTypes::IdEnderDragon, 0, 128, 0, random.nextFloat() * 360);
+ 
+     if (xo == -16 && zo == -16) endPodiumPlace(w, 0, 128 / 2, 0);
++
++    if (xo * xo + zo * zo > END_SHIP_MIN_DIST_SQ && random.nextInt(END_SHIP_ODDS) == 0)
++        endShipPlace(w, random, xo, zo);
++
++    if (xo * xo + zo * zo > END_CITY_MIN_DIST_SQ && random.nextInt(END_CITY_ODDS) == 0)
++        endCityPlace(w, random, xo, zo);
+     return true;
+ }
+diff --git a/src/world/level/mob_spawner.cpp b/src/world/level/mob_spawner.cpp
+index 50ef8b0..80a6033 100644
+--- a/src/world/level/mob_spawner.cpp
++++ b/src/world/level/mob_spawner.cpp
+@@ -77,11 +77,12 @@ static const SpawnEntry MONSTER_TABLE[] = {
+     { EntityTypes::IdCreeper,  10, 4, 4 },
+     { EntityTypes::IdSlime,    10, 4, 4 },
+     { EntityTypes::IdEnderman,  1, 1, 4 },
++    { EntityTypes::IdSkyPhantom, 1, 1, 2 },
+ 
+ };
+ static const int MONSTER_COUNT = (int)(sizeof(MONSTER_TABLE) / sizeof(MONSTER_TABLE[0]));
+ 
+-static const int MONSTER_TOTAL_WEIGHT = 51;
++static const int MONSTER_TOTAL_WEIGHT = 52;
+ 
+ static const SpawnEntry JUNGLE_MONSTER_TABLE[] = {
+     { EntityTypes::IdSpider,   10, 4, 4 },
+diff --git a/src/world/level/tile/tile.cpp b/src/world/level/tile/tile.cpp
+index 47f74a8..640409e 100644
+--- a/src/world/level/tile/tile.cpp
++++ b/src/world/level/tile/tile.cpp
+@@ -2370,6 +2370,32 @@ struct StoneMonsterTile : Tile { StoneMonsterTile(unsigned char i) : Tile(i, Mat
+ extern const unsigned short g_tileUseDescriptionIds[256];
+ extern const unsigned short g_tileDescriptionIds[256];
+ 
++struct PurpurPillarTile : Tile {
++    PurpurPillarTile(unsigned char i) : Tile(i, Material::stone) {}
++    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
++        *tint = 0xFFFFFFFFu;
++        setTex((f == F_TOP || f == F_DOWN) ? TEX_purpur_top : TEX_purpur_pillar, col, row);
++    }
++};
++
++struct PurpurSlabTile : HalfSlabTile {
++    PurpurSlabTile(unsigned char i, bool full) : HalfSlabTile(i, full, Material::stone) {}
++    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
++        *tint = 0xFFFFFFFFu;
++        setTex((f == F_TOP || f == F_DOWN || fullSize) ? TEX_purpur_top : TEX_purpur, col, row);
++    }
++    Drop getResource(int) { return { BLOCK_PURPUR_SLAB, 1, 0 }; }
++};
++
++struct ShulkerBoxTile : ChestTile {
++    ShulkerBoxTile(unsigned char i) : ChestTile(i) { material = &Material::stone; }
++    void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
++        *tint = 0xFFFFFFFFu; setTex(TEX_shulkerBox, col, row);
++    }
++    unsigned short getDescriptionId(int) const { return IDS_TILE_SHULKER_BOX; }
++    void onPlace(World* w, int x, int y, int z) { EntityTile::onPlace(w, x, y, z); }
++};
++
+ static Tile* reg(Tile* t) { delete Tile::tiles[t->id]; Tile::tiles[t->id] = t; return t; }
+ 
+ #include "world/level/tile/wire_handler.h"
+@@ -2522,6 +2548,14 @@ void Tile::staticCtor() {
+     reg((new OreTile(BLOCK_ORE_QUARTZ))->setTextureName(TEX_netherquartz)->setDestroyTime(3.0f)->setExplodeable(5)->setSoundType(SOUND_STONE));
+     Tile* quartzBlock = reg((new QuartzBlockTile(BLOCK_QUARTZ_BLOCK))->setSoundType(SOUND_STONE)->setDestroyTime(0.8f));
+     reg(new StairTile(BLOCK_STAIRS_QUARTZ, quartzBlock, QZ_DEFAULT));
++
++    Tile* purpurBlock = reg((new Tile(BLOCK_PURPUR_BLOCK, Material::stone))->setTextureName(TEX_purpur)
++        ->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
++    reg((new PurpurPillarTile(BLOCK_PURPUR_PILLAR))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
++    reg((new PurpurSlabTile(BLOCK_PURPUR_SLAB_DOUBLE, true))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
++    reg((new PurpurSlabTile(BLOCK_PURPUR_SLAB, false))->setDestroyTime(1.5f)->setExplodeable(6)->setSoundType(SOUND_STONE));
++    reg(new StairTile(BLOCK_PURPUR_STAIRS, purpurBlock, 0));
++    reg((new ShulkerBoxTile(BLOCK_SHULKER_BOX))->setDestroyTime(3.0f)->setExplodeable(12)->setSoundType(SOUND_STONE));
+     reg((new WoolCarpetTile(BLOCK_CARPET))->setDestroyTime(0.1f)->setSoundType(SOUND_CLOTH)->setLightBlock(0));
+ 
+     reg((new InvisibleBedrockTile(BLOCK_INVISIBLE_BEDROCK))->setIndestructible()->setExplodeable(6000000));
+diff --git a/tools/make_phantom_assets.py b/tools/make_phantom_assets.py
+new file mode 100644
+index 0000000..72a9ef4
+--- /dev/null
++++ b/tools/make_phantom_assets.py
+@@ -0,0 +1,126 @@
++from PIL import Image, ImageDraw
++
++# ---------- phantom.png (64x32) ----------
++# Official-ish palette: pale blue-grey body, lighter wing membranes, dark beak, pale horns
++W, H = 64, 32
++im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
++px = im.load()
++
++def fill(x0, y0, x1, y1, c):
++    for y in range(max(0, y0), min(H, y1)):
++        for x in range(max(0, x0), min(W, x1)):
++            px[x, y] = c + (255,)
++
++def fill_a(x0, y0, x1, y1, c, a=255):
++    for y in range(max(0, y0), min(H, y1)):
++        for x in range(max(0, x0), min(W, x1)):
++            px[x, y] = c + (a,)
++
++BODY   = (154, 163, 178)
++BODY_D = (128, 137, 152)
++BODY_L = (176, 184, 198)
++HEAD   = (168, 176, 190)
++HEAD_L = (188, 195, 208)
++HEAD_D = (140, 149, 165)
++WING   = (198, 206, 220)
++WING_L = (216, 223, 235)
++WING_D = (168, 177, 192)
++WING_E = (120, 130, 146)
++BEAK   = (86, 92, 110)
++BEAK_L = (140, 147, 163)
++HORN   = (222, 227, 236)
++EYE    = (38, 42, 54)
++TAIL_C = (146, 155, 170)
++
++# 1) wings first (they sit "behind" head/body in texture space)
++# wing membrane effective region: u[8,40], v[8,16]
++fill(8, 8, 40, 16, WING)
++# membrane shading: top rows lighter, bottom edge darker
++for x in range(8, 40):
++    px[x, 8] = WING_L + (255,)
++    px[x, 15] = WING_D + (255,)
++# span-wise darker stripes (finger ribs)
++for sx in (12, 20, 28, 36):
++    for y in range(9, 15):
++        px[sx, y] = WING_D + (255,)
++        px[sx + 1, y] = WING_D + (255,)
++# wing leading edge (thin, at u 8-9 and tip u 38-39)
++for y in range(8, 16):
++    px[8, y] = WING_E + (255,)
++    px[39, y] = WING_E + (255,)
++# wing thin edge faces v[16,20]: sampled u in [0,16] and [32,63]
++fill(0, 16, 16, 20, WING_E)
++fill(32, 16, 64, 20, WING_E)
++# right-edge sliver u[16,32] v[16,20] isn't sampled by wings; leave for body
++
++# 2) body top/bottom strip u[14,20] v[8,16] (mostly hidden under wings)
++fill(14, 8, 20, 16, BODY_L)
++
++# 3) body side faces v[16,26]
++fill(0, 20, 28, 26, BODY)      # front/back/left/right base
++fill(0, 16, 8, 20, BODY_L)     # upper sides lighter (under wing edge zone)
++fill(14, 16, 22, 20, BODY_L)
++fill(22, 16, 28, 20, BODY_L)
++fill(0, 24, 28, 26, BODY_D)    # belly shading bottom rows
++
++# 4) head: regions computed for tx0 ty0 w10 h8 d8
++# top/bottom strip u[18,28] v[0,8]
++fill(18, 0, 28, 8, HEAD_L)
++fill(18, 6, 28, 8, HEAD)
++# front u[8,18] v[8,16]
++fill(8, 8, 18, 16, HEAD)
++fill(8, 8, 18, 10, HEAD_L)
++# eyes: two 2x2 dark spots
++for ex in (11, 15):
++    for ey in (10, 11):
++        px[ex, ey] = EYE + (255,)
++        px[ex + 1, ey] = EYE + (255,)
++# back u[26,36] v[8,16]
++fill(26, 8, 36, 16, HEAD_D)
++# left u[0,8] v[8,16]
++fill(0, 8, 8, 16, HEAD_D)
++# right u[18,26] v[8,16]
++fill(18, 8, 26, 16, HEAD)
++
++# 5) beak tx16 ty0 w4 h4 d3
++fill(23, 0, 27, 3, BEAK_L)     # top
++fill(16, 3, 19, 7, BEAK_L)     # left
++fill(23, 3, 26, 7, BEAK_L)     # right
++fill(19, 3, 23, 7, BEAK)       # front
++fill(27, 3, 31, 7, BEAK)       # back
++
++# 6) horns tx32 ty0 w2 h3 d2 -> light
++fill(32, 0, 40, 5, HORN)
++
++# 7) tail tx0 ty20 w2 h6 d3
++fill(5, 20, 7, 23, TAIL_C)     # top
++fill(0, 23, 3, 29, TAIL_C)     # left
++fill(3, 23, 5, 29, TAIL_C)     # front
++fill(5, 23, 8, 29, TAIL_C)     # right
++fill(5, 23, 7, 29, TAIL_C)     # back
++fill(0, 27, 8, 29, BODY_D)     # tail tip darker
++
++im.save("data/images/mob/phantom.png")
++print("phantom.png written", im.size)
++
++# ---------- elytra icon: gui_blocks.png cell 337 at (272,416), 16x16 ----------
++g = Image.open("data/images/gui/gui_blocks.png").convert("RGBA")
++icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
++d = ImageDraw.Draw(icon)
++
++# Elytra wing: swept shape from top-left shoulder to bottom-right tip,
++# official look = pale grey wing with darker trailing edge and purple-ish tint
++wing = [(2, 1), (13, 3), (14, 8), (12, 13), (7, 14), (3, 11), (1, 6)]
++d.polygon(wing, fill=(168, 172, 190, 255))          # main wing body
++d.polygon([(2, 1), (13, 3), (11, 6), (4, 4)], fill=(205, 208, 224, 255))  # highlight
++# feather notches along trailing edge
++d.line([(12, 13), (7, 14), (3, 11)], fill=(110, 114, 140, 255), width=1)
++d.line([(13, 3), (14, 8), (12, 13)], fill=(110, 114, 140, 255), width=1)
++d.line([(2, 1), (1, 6), (3, 11)], fill=(120, 124, 148, 255), width=1)
++# purple-grey accent near shoulder
++d.point([(3, 2), (4, 3), (5, 3)], fill=(140, 120, 190, 255))
++d.point([(4, 2)], fill=(140, 120, 190, 255))
++
++g.paste(icon, (272, 416), icon)
++g.save("data/images/gui/gui_blocks.png")
++print("gui_blocks.png elytra icon updated")
+diff --git a/tools/make_shulker_assets.py b/tools/make_shulker_assets.py
+new file mode 100644
+index 0000000..eb2ef13
+--- /dev/null
++++ b/tools/make_shulker_assets.py
+@@ -0,0 +1,128 @@
++#!/usr/bin/env python3
++"""Paints OldGenCraft 1.9-extension textures: purpur set, shulker box,
++shulker shell/bullet icons and the shulker mob skin."""
++import random
++from PIL import Image
++
++random.seed(1)
++
++TERRAIN = "data/images/terrain.png"
++GUI     = "data/images/gui/gui_blocks.png"
++MOB     = "data/images/mob/shulker.png"
++
++def cell_origin(idx):
++    return (idx % 16) * 16, (idx // 16) * 16
++
++def noise(base, spread=8):
++    return tuple(max(0, min(255, c + random.randint(-spread, spread))) for c in base)
++
++def fill_noise(px, box, base, spread=8):
++    x0, y0, x1, y1 = box
++    for y in range(y0, y1):
++        for x in range(x0, x1):
++            px[x, y] = (*noise(base, spread), 255)
++
++def paint_terrain():
++    im = Image.open(TERRAIN).convert("RGBA")
++    px = im.load()
++
++    # TEX_purpur = 253 : pale lavender block
++    x0, y0 = cell_origin(253)
++    fill_noise(px, (x0, y0, x0 + 16, y0 + 16), (188, 158, 214), 9)
++    for i in range(16):
++        px[x0 + i, y0] = px[x0 + i, y0 + 15] = (*noise((150, 118, 178), 6), 255)
++        px[x0, y0 + i] = px[x0 + 15, y0 + i] = (*noise((150, 118, 178), 6), 255)
++
++    # TEX_purpur_top = 254 : lighter end-grain
++    x0, y0 = cell_origin(254)
++    fill_noise(px, (x0, y0, x0 + 16, y0 + 16), (205, 180, 228), 7)
++    for i in range(2, 14, 3):
++        for j in range(2, 14, 3):
++            px[x0 + i, y0 + j] = (*noise((170, 135, 200), 6), 255)
++
++    # TEX_purpur_pillar = 255 : vertical stripes
++    x0, y0 = cell_origin(255)
++    for x in range(16):
++        band = (x // 4) % 2 == 0
++        base = (196, 168, 220) if band else (168, 132, 198)
++        for y in range(16):
++            px[x0 + x, y0 + y] = (*noise(base, 6), 255)
++    for y in (0, 15):
++        for x in range(16):
++            px[x0 + x, y0 + y] = (*noise((150, 118, 178), 6), 255)
++
++    # TEX_shulkerBox = 250 : purple box with lid seam
++    x0, y0 = cell_origin(250)
++    fill_noise(px, (x0, y0, x0 + 16, y0 + 16), (158, 92, 178), 8)
++    for x in range(16):
++        for y in range(4):
++            px[x0 + x, y0 + y] = (*noise((196, 140, 210), 7), 255)
++    for x in range(16):
++        px[x0 + x, y0 + 4] = (*noise((110, 60, 135), 6), 255)
++        px[x0 + x, y0 + 15] = (*noise((110, 60, 135), 6), 255)
++
++    im.save(TERRAIN)
++
++def flat_cell(idx):
++    return (idx & 31) * 16, (16 + (idx >> 5)) * 16
++
++def paint_icons():
++    im = Image.open(GUI).convert("RGBA")
++    px = im.load()
++
++    # cell 340 : shulker shell - purple spiral shell
++    x0, y0 = flat_cell(340)
++    for y in range(16):
++        for x in range(16):
++            px[x0 + x, y0 + y] = (0, 0, 0, 0)
++    shell = [(8, 3), (9, 3), (10, 3), (7, 4), (8, 4), (9, 4), (10, 4), (11, 4),
++             (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (11, 5), (12, 5),
++             (5, 6), (6, 6), (7, 6), (8, 6), (9, 6), (10, 6), (11, 6), (12, 6), (13, 6),
++             (5, 7), (6, 7), (7, 7), (8, 7), (9, 7), (10, 7), (11, 7), (12, 7), (13, 7),
++             (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (11, 8), (12, 8),
++             (7, 9), (8, 9), (9, 9), (10, 9), (11, 9),
++             (8, 10), (9, 10), (10, 10)]
++    for (x, y) in shell:
++        shade = 200 if (x + y) % 3 else 160
++        px[x0 + x, y0 + y] = (140 + shade // 4, 80 + shade // 6, 190 + shade // 5, 255)
++    for (x, y) in [(8, 4), (9, 5), (10, 6), (9, 7), (10, 8)]:
++        px[x0 + x, y0 + y] = (105, 55, 155, 255)
++
++    # cell 341 : shulker bullet - small purple orb with highlight
++    x0, y0 = flat_cell(341)
++    for y in range(16):
++        for x in range(16):
++            px[x0 + x, y0 + y] = (0, 0, 0, 0)
++    for y in range(16):
++        for x in range(16):
++            dx, dy = x - 8, y - 8
++            if dx * dx + dy * dy <= 36:
++                edge = dx * dx + dy * dy > 20
++                px[x0 + x, y0 + y] = ((110 if edge else 165), (60 if edge else 105),
++                                      (140 if edge else 195), 255)
++    for (x, y) in [(6, 6), (7, 5), (6, 7)]:
++        px[x0 + x, y0 + y] = (220, 190, 240, 255)
++
++    im.save(GUI)
++
++def paint_mob():
++    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
++    px = im.load()
++    # top half: body purple, bottom half: lid lighter purple
++    for y in range(16):
++        for x in range(64):
++            px[x, y] = (*noise((158, 92, 178), 7), 255)
++    for y in range(16, 32):
++        for x in range(64):
++            px[x, y] = (*noise((185, 125, 205), 7), 255)
++    # lid seam shading on body bottom rows
++    for x in range(64):
++        px[x, 14] = (*noise((120, 66, 145), 6), 255)
++        px[x, 15] = (*noise((120, 66, 145), 6), 255)
++    im.save(MOB)
++
++if __name__ == "__main__":
++    paint_terrain()
++    paint_icons()
++    paint_mob()
++    print("shulker assets painted")

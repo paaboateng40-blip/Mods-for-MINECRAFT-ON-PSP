@@ -643,7 +643,12 @@ WeighedTreasure *StrongholdPieces::ChestCorridor::treasureItems[TREASURE_ITEMS_C
     new WeighedTreasure(Item::helmet_iron_Id, 0, 1, 1, 5),
     new WeighedTreasure(Item::leggings_iron_Id, 0, 1, 1, 5),
     new WeighedTreasure(Item::boots_iron_Id, 0, 1, 1, 5),
-    new WeighedTreasure(Item::apple_gold_Id, 0, 1, 1, 1)
+    new WeighedTreasure(Item::apple_gold_Id, 0, 1, 1, 1),
+    new WeighedTreasure(Item::netheriteScrap_Id, 0, 1, 3, 4),
+    new WeighedTreasure(Item::netheriteIngot_Id, 0, 1, 1, 3),
+    new WeighedTreasure(Item::sword_netherite_Id, 0, 1, 1, 1),
+    new WeighedTreasure(Item::chestplate_netherite_Id, 0, 1, 1, 1),
+    new WeighedTreasure(Item::helmet_netherite_Id, 0, 1, 1, 1)
 };
 
 StrongholdPieces::ChestCorridor::ChestCorridor(int genDepth, Random *random, BoundingBox *stairsBox, int direction) : StrongholdPiece(genDepth), entryDoor(randomSmallDoor(random))

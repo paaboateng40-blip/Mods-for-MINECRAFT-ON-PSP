@@ -684,6 +684,23 @@ Recipes::Recipes() {
                     "## ",
                     "###", { INST('#', BLOCK_SANDSTONE, SANDSTONE_PLAIN) });
 
+    addShapedRecipe(ItemInstance(BLOCK_PURPUR_STAIRS, 4, 0),
+                    "#  ",
+                    "## ",
+                    "###", { TILE('#', BLOCK_PURPUR_BLOCK) });
+    addShapedRecipe(ItemInstance(BLOCK_PURPUR_SLAB, 6, 0),
+                    "###", { TILE('#', BLOCK_PURPUR_BLOCK) });
+    addShapedRecipe(ItemInstance(BLOCK_PURPUR_PILLAR, 1, 0),
+                    "#",
+                    "#", { TILE('#', BLOCK_PURPUR_BLOCK) });
+    addShapedRecipe(ItemInstance(BLOCK_PURPUR_BLOCK, 1, 0),
+                    "##",
+                    "##", { TILE('#', BLOCK_PURPUR_PILLAR) });
+
+    addShapelessRecipe(ItemInstance(BLOCK_SHULKER_BOX, 1, 0),
+        { ItemInstance(BLOCK_CHEST, 1, 0), ItemInstance(ITEM_SHULKER_SHELL, 1, 0),
+          ItemInstance(ITEM_SHULKER_SHELL, 1, 0) });
+
     addShapedRecipe(ItemInstance(ITEM_PAINTING, 1, 0),
                     "###",
                     "#X#",
@@ -721,4 +738,47 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(BLOCK_IRON_BARS, 16, 0),
                     "###",
                     "###", { ITEM('#', ITEM_IRON_INGOT) });
+
+    addShapelessRecipe(ItemInstance(ITEM_NETHERITE_INGOT, 1, 0),
+        { ItemInstance(ITEM_NETHERITE_SCRAP, 1, 0), ItemInstance(ITEM_NETHERITE_SCRAP, 1, 0),
+          ItemInstance(ITEM_NETHERITE_SCRAP, 1, 0), ItemInstance(ITEM_NETHERITE_SCRAP, 1, 0),
+          ItemInstance(ITEM_GOLD_INGOT, 1, 0), ItemInstance(ITEM_GOLD_INGOT, 1, 0),
+          ItemInstance(ITEM_GOLD_INGOT, 1, 0), ItemInstance(ITEM_GOLD_INGOT, 1, 0) });
+    addShapedRecipe(ItemInstance(BLOCK_NETHERITE_BLOCK, 1, 0),
+                    "###",
+                    "###",
+                    "###", { ITEM('#', ITEM_NETHERITE_INGOT) });
+    addShapelessRecipe(ItemInstance(ITEM_NETHERITE_INGOT, 9, 0),
+        { ItemInstance(BLOCK_NETHERITE_BLOCK, 1, 0) });
+
+    addShapelessRecipe(ItemInstance(ITEM_SWORD_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_SWORD_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_PICKAXE_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_PICKAXE_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_HATCHET_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_HATCHET_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_SHOVEL_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_SHOVEL_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_HOE_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_HOE_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_HELMET_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_HELMET_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_CHESTPLATE_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_CHESTPLATE_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_LEGGINGS_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_LEGGINGS_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_BOOTS_NETHERITE, 1, 0),
+        { ItemInstance(ITEM_BOOTS_DIAMOND, 1, 0), ItemInstance(ITEM_NETHERITE_INGOT, 1, 0) });
+
+    addShapedRecipe(ItemInstance(ITEM_SHIELD, 1, 0),
+                    "PPP",
+                    "PIP",
+                    "P P", { ITEM('P', BLOCK_PLANKS), ITEM('I', ITEM_IRON_INGOT) });
+
+    addShapelessRecipe(ItemInstance(ITEM_LINGERING_POTION, 1, 0),
+        { ItemInstance(ITEM_POTION, 1, 0), ItemInstance(ITEM_DRAGONS_BREATH, 1, 0),
+          ItemInstance(ITEM_GUNPOWDER, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_CHORUS_FRUIT, 4, 0),
+        { ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0), ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0),
+          ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0), ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0) });
 }

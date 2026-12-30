@@ -8,6 +8,9 @@
 #include "world/item/hoe_item.h"
 #include "world/item/food_item.h"
 #include "world/item/armor_item.h"
+#include "world/item/shield_item.h"
+#include "world/item/chorus_fruit_item.h"
+#include "world/item/lingering_potion_item.h"
 #include "world/item/seed_item.h"
 #include "world/item/hanging_entity_item.h"
 #include "world/item/skull_item.h"
@@ -77,6 +80,7 @@ const Item::Tier Item::Tier::STONE  (1, 131,  4, 1, 5);
 const Item::Tier Item::Tier::IRON   (2, 250,  6, 2, 14);
 const Item::Tier Item::Tier::EMERALD(3, 1561, 8, 3, 10);
 const Item::Tier Item::Tier::GOLD   (0, 32,  12, 0, 22);
+const Item::Tier Item::Tier::NETHERITE(4, 2031, 9,  4, 15);
 
 bool Item::isFoil(const ItemInstance* item) const { return item && item->isEnchanted(); }
 int Item::Tier::getTierItemId() const {
@@ -85,6 +89,7 @@ int Item::Tier::getTierItemId() const {
     if (this == &GOLD)  return ITEM_GOLD_INGOT;
     if (this == &IRON)  return ITEM_IRON_INGOT;
     if (this == &EMERALD) return ITEM_DIAMOND;
+    if (this == &NETHERITE) return ITEM_NETHERITE_INGOT;
     return -1;
 }
 
@@ -124,6 +129,23 @@ void Item::initItems() {
     new HoeItem(ITEM_HOE_DIAMOND, Tier::EMERALD, ic(3, 8));
     new HoeItem(ITEM_HOE_GOLD,    Tier::GOLD,    ic(4, 8));
 
+    new WeaponItem (ITEM_SWORD_NETHERITE,    Tier::NETHERITE, 402);
+    new PickaxeItem(ITEM_PICKAXE_NETHERITE,  Tier::NETHERITE, 400);
+    new HatchetItem(ITEM_HATCHET_NETHERITE,  Tier::NETHERITE, 403);
+    new ShovelItem (ITEM_SHOVEL_NETHERITE,   Tier::NETHERITE, 401);
+    new HoeItem(ITEM_HOE_NETHERITE,   Tier::NETHERITE, 404);
+    new ArmorItem(ITEM_HELMET_NETHERITE,     ArmorItem::NETHERITE, ArmorItem::SLOT_HEAD,  405);
+    new ArmorItem(ITEM_CHESTPLATE_NETHERITE, ArmorItem::NETHERITE, ArmorItem::SLOT_TORSO, 406);
+    new ArmorItem(ITEM_LEGGINGS_NETHERITE,   ArmorItem::NETHERITE, ArmorItem::SLOT_LEGS,  407);
+    new ArmorItem(ITEM_BOOTS_NETHERITE,      ArmorItem::NETHERITE, ArmorItem::SLOT_FEET,  408);
+    new SimpleItem(ITEM_NETHERITE_SCRAP, 64, false, 409);
+    new SimpleItem(ITEM_NETHERITE_INGOT, 64, false, 410);
+    new ShieldItem(ITEM_SHIELD, 411);
+    new ChorusFruitItem(ITEM_CHORUS_FRUIT, ic(5, 10));
+    new FoodItem(ITEM_POPPED_CHORUS_FRUIT, 8, false, ic(6, 10), .3f);
+    new LingeringPotionItem(ITEM_LINGERING_POTION, ic(7, 10));
+    new SimpleItem(ITEM_DRAGONS_BREATH, 64, false, ic(8, 10));
+
     new ArmorItem(ITEM_HELMET_CLOTH,     ArmorItem::CLOTH,   ArmorItem::SLOT_HEAD,  ic(0, 0));
     new ArmorItem(ITEM_CHESTPLATE_CLOTH, ArmorItem::CLOTH,   ArmorItem::SLOT_TORSO, ic(0, 1));
     new ArmorItem(ITEM_LEGGINGS_CLOTH,   ArmorItem::CLOTH,   ArmorItem::SLOT_LEGS,  ic(0, 2));
@@ -144,6 +166,9 @@ void Item::initItems() {
     new ArmorItem(ITEM_CHESTPLATE_GOLD,  ArmorItem::GOLD,    ArmorItem::SLOT_TORSO, ic(4, 1));
     new ArmorItem(ITEM_LEGGINGS_GOLD,    ArmorItem::GOLD,    ArmorItem::SLOT_LEGS,  ic(4, 2));
     new ArmorItem(ITEM_BOOTS_GOLD,       ArmorItem::GOLD,    ArmorItem::SLOT_FEET,  ic(4, 3));
+
+    static const ArmorItem::ArmorMaterial ELYTRA_MATERIAL(64, 0, 0, 0, 0, 15);
+    new ArmorItem(ITEM_ELYTRA, ELYTRA_MATERIAL, ArmorItem::SLOT_TORSO, ic(15, 15));
 
     new FoodItem(ITEM_APPLE,           4, false, ic(10, 0), .3f);
     new FoodItem(ITEM_BREAD,           5, false, ic(9,  2), .6f);
@@ -193,6 +218,9 @@ void Item::initItems() {
     new WaterLilyItem(BLOCK_WATERLILY);
     new SlabItem(BLOCK_SLAB, BLOCK_DOUBLE_SLAB);
     new SlabItem(BLOCK_WOOD_SLAB, BLOCK_WOOD_SLAB_DOUBLE);
+    new SlabItem(BLOCK_PURPUR_SLAB, BLOCK_PURPUR_SLAB_DOUBLE);
+    new SimpleItem(ITEM_SHULKER_SHELL,  340);
+    new SimpleItem(ITEM_SHULKER_BULLET, 341);
     new TileItem(ITEM_REEDS, BLOCK_REEDS, ic(11, 1));
     new SimpleItem(ITEM_PAPER,          ic(10, 3));
     new BookItem(ITEM_BOOK,             ic(11, 3));

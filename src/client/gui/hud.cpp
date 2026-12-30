@@ -38,6 +38,7 @@
 #endif
 #include "client/gui/strings.h"
 #include "world/level/tile/tile.h"
+#include "world/entity/entity_types.h"
 #include "world/entity/boss/ender_dragon.h"
 #include "world/entity/boss/wither_boss.h"
 #include "world/level/dimension.h"
@@ -514,10 +515,12 @@ const char* getBlockName(short id, short data) {
                     case 19: return "Spawn Bat";
                     case 45: return "Spawn Witch";
                     case 48: return "Spawn Wither Skeleton";
+                    case EntityTypes::IdSkyPhantom: return "Spawn Sky Phantom";
                     default: return "Spawn Egg";
                 }
 
             case ITEM_CAMERA: return "Camera";
+            case ITEM_ELYTRA: return "Elytra";
             case ITEM_BEETROOT: return "Beetroot";
             case ITEM_BEETROOT_SOUP: return "Beetroot Soup";
             case ITEM_SEEDS_BEETROOT: return "Beetroot Seeds";
@@ -574,6 +577,7 @@ const char* getBlockDescription(short id, unsigned char data) {
             case ITEM_SKULL: return "Mob Heads can be placed as a decoration, or worn as a mask in the helmet slot.";
             case ITEM_ITEM_FRAME: return "These are similar to a display case, and will display the item or block placed in it.";
             case ITEM_CAMERA: return "Place it and use Paper on it to take a picture.";
+            case ITEM_ELYTRA: return "Worn in the chestplate slot. Jump from a height and hold forward to glide through the air.";
 
             case ITEM_HELMET_CLOTH: case ITEM_HELMET_CHAIN: case ITEM_HELMET_IRON:
             case ITEM_HELMET_DIAMOND: case ITEM_HELMET_GOLD:

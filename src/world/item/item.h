@@ -147,10 +147,32 @@ enum {
     ITEM_NETHER_BRICK   = 405,
     ITEM_NETHER_QUARTZ  = 406,
     ITEM_CAMERA         = 456,
+    ITEM_ELYTRA         = 452,
 
     ITEM_BEETROOT       = 457,
     ITEM_SEEDS_BEETROOT = 458,
     ITEM_BEETROOT_SOUP  = 459,
+
+    ITEM_SHULKER_SHELL  = 460,
+    ITEM_SHULKER_BULLET = 461,
+
+    ITEM_NETHERITE_SCRAP = 462,
+    ITEM_NETHERITE_INGOT = 463,
+    ITEM_SHIELD          = 464,
+    ITEM_SWORD_NETHERITE  = 465,
+    ITEM_PICKAXE_NETHERITE= 466,
+    ITEM_HATCHET_NETHERITE= 467,
+    ITEM_SHOVEL_NETHERITE = 468,
+    ITEM_HOE_NETHERITE    = 469,
+    ITEM_HELMET_NETHERITE   = 470,
+    ITEM_CHESTPLATE_NETHERITE=471,
+    ITEM_LEGGINGS_NETHERITE = 472,
+    ITEM_BOOTS_NETHERITE    = 473,
+
+    ITEM_CHORUS_FRUIT       = 474,
+    ITEM_POPPED_CHORUS_FRUIT= 475,
+    ITEM_LINGERING_POTION   = 476,
+    ITEM_DRAGONS_BREATH     = 477,
 
     ITEM_RECORD_13      = 2256, ITEM_RECORD_CAT    = 2257, ITEM_RECORD_BLOCKS  = 2258,
     ITEM_RECORD_CHIRP   = 2259, ITEM_RECORD_FAR    = 2260, ITEM_RECORD_MALL    = 2261,
@@ -187,7 +209,7 @@ public:
         float getSpeed() const { return speed; }
         int   getAttackDamageBonus() const { return damage; }
         int   getLevel() const { return level; }
-        static const Tier WOOD, STONE, IRON, EMERALD, GOLD;
+        static const Tier WOOD, STONE, IRON, EMERALD, GOLD, NETHERITE;
     };
 
     const short id;

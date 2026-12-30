@@ -68,6 +68,8 @@ namespace MobCategory {
             case EntityTypes::IdPigZombie:
             case EntityTypes::IdGhast:
             case EntityTypes::IdBlaze:
+            case EntityTypes::IdSkyPhantom:
+            case EntityTypes::IdShulker:
             case EntityTypes::IdLavaSlime:
             case EntityTypes::IdEnderman:
             case EntityTypes::IdSilverfish:

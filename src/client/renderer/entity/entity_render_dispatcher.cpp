@@ -44,6 +44,8 @@ extern World g_world;
 #include "client/renderer/entity/bat_renderer.h"
 #include "client/renderer/entity/witch_renderer.h"
 #include "client/renderer/entity/wither_renderer.h"
+#include "client/renderer/entity/sky_phantom_renderer.h"
+#include "client/renderer/entity/shulker_renderer.h"
 #include "world/entity/entity.h"
 #include "world/entity/local_player.h"
 #include "world/entity/tripod_camera.h"
@@ -104,6 +106,10 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
     assign(ER_WITHER_SKELETON_RENDERER, new HumanoidRenderer("data/images/mob/skeleton_wither.png", true, 1.2f));
     assign(ER_WITHER_BOSS_RENDERER, new WitherRenderer());
     assign(ER_WITHER_SKULL_RENDERER, new WitherSkullRenderer());
+    assign(ER_PHANTOM_RENDERER, new SkyPhantomRenderer());
+    assign(ER_SHULKER_RENDERER, new ShulkerRenderer());
+    assign(ER_SHULKER_BULLET_RENDERER, new ItemSpriteRenderer());
+    assign(ER_AREA_EFFECT_CLOUD_RENDERER, new ItemSpriteRenderer());
     for (int i = 0; i < MAX_RENDERERS; i++)
         if (_renderers[i]) _renderers[i]->init(this);
 }

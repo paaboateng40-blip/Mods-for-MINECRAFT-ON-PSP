@@ -201,13 +201,13 @@ static void buildArmor() {
     g_armorBuilt = true;
 }
 
-static Texture g_armorTex[6][2];
-static bool    g_armorTried[6][2];
-static bool    g_armorOK[6][2];
+static Texture g_armorTex[7][2];
+static bool    g_armorTried[7][2];
+static bool    g_armorOK[7][2];
 static Texture* armorTexture(int mat, int file) {
-    if (mat < 0 || mat > 5 || file < 0 || file > 1) return 0;
+    if (mat < 0 || mat > 6 || file < 0 || file > 1) return 0;
     if (!g_armorTried[mat][file]) {
-        static const char* nm[6] = { "cloth", "chain", "iron", "diamond", "gold", "cloth" };
+        static const char* nm[7] = { "cloth", "chain", "iron", "diamond", "gold", "cloth", "netherite" };
         char path[80];
         snprintf(path, sizeof path, "data/images/armor/%s_%d%s.png", nm[mat], file + 1, mat == 5 ? "_b" : "");
         g_armorOK[mat][file] = textureLoad16(path, &g_armorTex[mat][file], TEX_FMT_5551);
@@ -272,7 +272,9 @@ static void drawArmorPieces(ItemInstance* const worn[4], const float* const pose
         ItemInstance& ai = *worn[ly.slot];
         Item* it = ai.getItem();
         if (!it || !it->isArmor()) continue;
-        const int mat = (ai.id - 298) / 4;
+        int mat = (ai.id - 298) / 4;
+        ArmorItem* armorIt = (ArmorItem*)it;
+        if (armorIt->getMaterial() == &ArmorItem::NETHERITE) mat = 6;
         Texture* tex = armorTexture(mat, ly.file);
         if (!tex) continue;
 

@@ -5,6 +5,7 @@
 #include "world/effect/mob_effect.h"
 #include "world/entity/player.h"
 #include "world/entity/throwable.h"
+#include "world/entity/area_effect_cloud.h"
 #include "world/entity/entity_types.h"
 #include "world/inventory/inventory.h"
 #include "world/level/level.h"
@@ -182,4 +183,28 @@ bool BottleItem::useOn(ItemInstance* item, Player* player, World* world, int x, 
         if (!player->inventory->add(potion)) player->drop(new ItemInstance(potion));
     }
     return true;
+}
+
+void BottleItem::use(ItemInstance* item, Player* player, World* world) {
+    (void)world;
+    Level* level = player->level;
+    if (!level) return;
+    const float px = player->x, py = player->y + 1.4f, pz = player->z;
+    EntityList found;
+    level->getEntities(player, AABB(px - 3, py - 2, pz - 3, px + 3, py + 2, pz + 3), found);
+    for (int i = 0; i < (int)found.size(); i++) {
+        Entity* e = found[i];
+        if (e->getEntityTypeId() != EntityTypes::IdAreaEffectCloud) continue;
+        AreaEffectCloud* cloud = (AreaEffectCloud*)e;
+        if (!cloud->dragonBreath) continue;
+        ItemInstance breath(ITEM_DRAGONS_BREATH, 1, 0);
+        cloud->remove();
+        if (item->count <= 1) {
+            *item = breath;
+        } else {
+            item->count--;
+            if (!player->inventory->add(breath)) player->drop(new ItemInstance(breath));
+        }
+        return;
+    }
 }
