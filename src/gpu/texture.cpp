@@ -52,7 +52,7 @@ unsigned int g_textureFailHeapBig  = 0;
 static unsigned int probeLargestBlock(void) {
 
     for (unsigned int sz = 1u << 24; sz >= 4096u; sz >>= 1) {
-        void* p = malloc(sz);
+        void* volatile p = malloc(sz);
         if (p) { free(p); return sz; }
     }
     return 0;

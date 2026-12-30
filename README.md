@@ -53,14 +53,13 @@ And since a lot of us have an old phone in a drawer as well, it now runs on **An
 | **Android** | ✅ Playable | Android 2.0 and newer, ARM and x86, by touch or with a gamepad |
 | **PC (Linux)** | ✅ Playable | Any machine with OpenGL 2.1 |
 | **Wii** | ✅ Playable | Played on real consoles |
+| **Xbox** (the first one) | ✅ Playable | Played on real consoles, and xemu |
 | **GameCube** | 🚧 Work in progress | Runs on a real GameCube, but not tested much yet |
-| **Xbox** (the first one) | 🚧 Work in progress | Runs in the xemu emulator, not tried on a real console yet |
 | **Nintendo 3DS** | ✅ Playable | Made for the first 3DS and 2DS, not just the New ones. Played on real consoles |
 
 > [!WARNING]
-> **The GameCube and Xbox builds are still a work in progress.** Few people have played the GameCube one,
-> and nobody has tried the Xbox one on a real console yet. Expect bugs, and if you try them, please
-> [tell us how it went](#reporting-a-bug).
+> **The GameCube build is still a work in progress.** Few people have played it yet.
+> Expect bugs, and if you try it, please [tell us how it went](#reporting-a-bug).
 
 ## What you can do in it
 
@@ -133,8 +132,8 @@ Every zip has a `README.txt` with the same steps.
 | **PC (Linux)** | Install SDL2, libmpg123 and libpng, [get Minecraft's files](#minecrafts-files), then run `play.sh`. |
 | **Wii** | Copy the `apps` folder onto the SD card, then start the game from the Homebrew Channel. |
 | **Nintendo 3DS** | Install the `.cia` with FBI and start the game from the HOME menu. Or copy the `3ds` folder from the zip onto the SD card and use the Homebrew Launcher. For sound, dump the DSP firmware once from Luma3DS's Rosalina menu. |
-| **GameCube** 🚧 | Start the `.iso` from Dolphin, Swiss or a drive replacement. |
-| **Xbox** 🚧 | Copy the `MCOLDGEN` folder to the hard drive of a modded console, for example into `E:\Games`, and start it from your dashboard. |
+| **GameCube** 🚧 | Start the `.iso` from Dolphin, Swiss or a drive replacement. With Swiss and an SD card, the card must be FAT32 (not exFAT) and has to stay in. |
+| **Xbox** | Copy the `MCOLDGEN` folder to the hard drive of a modded console, for example into `E:\Games`, and start it from your dashboard. |
 
 > [!IMPORTANT]
 > **Worlds from v1.x and from Pocket Edition do not open in v2.** The world format is new. The
@@ -294,7 +293,7 @@ you build will ask for them.
 | PC (Linux) | g++, SDL2, libmpg123, libpng | `make -f Makefile.pc` | `build/pc/mcpsp` |
 | Wii | [devkitPPC](https://devkitpro.org/) | `make -f Makefile.wii` | `build/wii/mcwii.dol` |
 | GameCube 🚧 | [devkitPPC](https://devkitpro.org/) | `make -f Makefile.gc` | `build/gc/mcgc.dol` |
-| Xbox 🚧 | [nxdk](https://github.com/XboxDev/nxdk) with its libraries built | `make -f Makefile.xbox xbe` | `build/xbox/disc/default.xbe` |
+| Xbox | [nxdk](https://github.com/XboxDev/nxdk) with its libraries built | `make -f Makefile.xbox xbe` | `build/xbox/disc/default.xbe` |
 | Nintendo 3DS | [devkitARM](https://devkitpro.org/), 3ds-libpng | `make -f Makefile.3ds` | `build/3ds/mcoldgen.3dsx` |
 
 `packaging/package.sh VERSION psp` then makes the same file as on the releases page, in `dist/`.

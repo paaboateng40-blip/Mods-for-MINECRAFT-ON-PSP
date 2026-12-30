@@ -41,6 +41,7 @@ public:
     bool removeResource(int id);
 
     bool isCreative() const { return _isCreative; }
+    void setCreative(bool on) { _isCreative = on; }
 
     void reconfigure(int newTotalSlots, bool creative);
 

@@ -20,3 +20,10 @@ void gameOptionSet(int hostOption, bool on) {
     else    s_host &= ~hostOption;
     if (s_host != was && s_persist) s_persist(s_host, s_rules);
 }
+
+void gameRuleSet(int rule, bool on) {
+    const int was = s_rules;
+    if (on) s_rules |= rule;
+    else    s_rules &= ~rule;
+    if (s_rules != was && s_persist) s_persist(s_host, s_rules);
+}

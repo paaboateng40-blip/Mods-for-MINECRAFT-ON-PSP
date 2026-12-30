@@ -32,6 +32,7 @@ extern const char*  g_breakRefuseWhy;
 extern const char*  g_breakRefuseFirst;
 
 extern GameMode* g_gameMode;
+void gameModeSwitch(int gameType);
 void gameModeInit(int gameType);
 void gameModeShutdown();
 

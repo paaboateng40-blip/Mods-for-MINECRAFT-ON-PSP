@@ -21,6 +21,8 @@ enum GameRule {
     RULE_MOB_LOOT         = 1 << 4,
     RULE_TILE_DROPS       = 1 << 5,
     RULE_NATURAL_REGEN    = 1 << 6,
+
+    RULE_WEATHER_FIXED    = 1 << 7,
 };
 
 static const int GAME_RULES_DEFAULT = RULE_DAYLIGHT_CYCLE | RULE_MOB_SPAWNING | RULE_MOB_GRIEFING |
@@ -30,6 +32,7 @@ bool gameOption(int hostOption);
 bool gameRule(int rule);
 
 void gameOptionSet(int hostOption, bool on);
+void gameRuleSet(int rule, bool on);
 
 typedef void (*GameOptionsPersist)(int hostOptions, int gameRules);
 void gameOptionsActivate(int hostOptions, int gameRules, GameOptionsPersist persist);

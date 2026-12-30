@@ -77,6 +77,9 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 
 static WorldList* s_optionsList = 0;
 static int s_optionsIndex = -1;
+void activeWorldSetGameMode(int gameType) {
+    if (s_optionsList) worldListSetGameMode(s_optionsList, s_optionsIndex, gameType);
+}
 static void persistGameOptions(int hostOptions, int gameRules) {
     if (s_optionsList) worldListSetOptions(s_optionsList, s_optionsIndex, hostOptions, gameRules);
 }

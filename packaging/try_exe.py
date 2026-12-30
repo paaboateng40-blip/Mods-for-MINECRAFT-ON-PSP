@@ -49,7 +49,7 @@ print("window: ok, %d files, %d s" % (check(d, b"MCSG"), time.time() - t), flush
 # 2. the GameCube: the .iso too
 d, e = game("GameCube")
 os.makedirs(os.path.join(d, "disc"))
-for n in ("mcgc.dol", "apploader.bin"): open(os.path.join(d, "disc", n), "wb").write(b"x" * 4096)
+for n in ("mcgc.dol", "apploader.bin"): open(os.path.join(d, "disc", n), "wb").write(bytes(4096))
 t = time.time()
 r = subprocess.run([e, os.path.join(roaming, ".minecraft"), "--console", "gc"], cwd=top, env=env, timeout=420)
 assert r.returncode == 0, r.returncode

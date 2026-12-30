@@ -18,11 +18,11 @@ volatile unsigned int s_tapped = 0;
 volatile int s_unread = 0;
 int s_wake = -1, s_intc = -1;
 
-void readPad(InputPad* pad);
+bool readPad(InputPad* pad);
 void freshen() {
     if (!s_analogSet) return;
     InputPad p;
-    readPad(&p);
+    if (!readPad(&p)) return;
     DI();
     s_tapped |= p.buttons & ~s_now.buttons;
     s_now = p;
@@ -31,10 +31,13 @@ void freshen() {
 
 int onVblank(int) { iSignalSema(s_wake); ExitHandler(); return 0; }
 void padThread(void*) {
+    int bad = 0;
     for (;;) {
         WaitSema(s_wake);
         InputPad p;
-        readPad(&p);
+
+        if (readPad(&p)) bad = 0;
+        else if (++bad < 2) p = s_now;
         DI();
 
         if (++s_unread > 15) s_tapped = 0;
@@ -72,22 +75,22 @@ void inputInit() {
 }
 
 namespace {
-void readPad(InputPad* pad) {
+bool readPad(InputPad* pad) {
     neutral(pad);
-    if (!s_open) return;
+    if (!s_open) return false;
     const int state = padGetState(0, 0);
     if (state != PAD_STATE_STABLE && state != PAD_STATE_FINDCTP1) {
         if (state == PAD_STATE_DISCONN) s_analogSet = false;
-        return;
+        return false;
     }
 
     if (!s_analogSet && state == PAD_STATE_STABLE) {
         padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_LOCK);
         s_analogSet = true;
-        return;
+        return false;
     }
     struct padButtonStatus st;
-    if (padRead(0, 0, &st) == 0) return;
+    if (padRead(0, 0, &st) == 0 || !st.mode || !st.btns) return false;
     pad->buttons = 0xFFFFu ^ st.btns;
     if ((st.mode >> 4) == 0x7) {
         pad->lx = st.ljoy_h; pad->ly = st.ljoy_v;
@@ -95,6 +98,7 @@ void readPad(InputPad* pad) {
 
         if (!pad->rx && !pad->ry) pad->rx = 1;
     }
+    return true;
 }
 }
 

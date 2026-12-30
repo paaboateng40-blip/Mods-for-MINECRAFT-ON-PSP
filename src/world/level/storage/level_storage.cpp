@@ -988,6 +988,7 @@ void setActiveWorld(const char* absDir, long long seed, int gameType, const char
 const char* getActiveDir() { return s_activeDir; }
 long long getActiveSeed() { return s_activeSeed; }
 int getActiveGameType() { return s_activeGameType; }
+void setActiveGameType(int gameType) { s_activeGameType = gameType; }
 int getActiveWorldType() { return s_activeWorldType; }
 bool getActiveMapFeatures() { return s_activeMapFeatures; }
 bool getActiveBonusChest() { return s_activeBonusChest; }

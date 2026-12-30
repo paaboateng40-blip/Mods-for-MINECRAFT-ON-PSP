@@ -569,6 +569,7 @@ void Level::tickEntities() {
     if (++s_spawnTimer >= SPAWN_INTERVAL) { s_spawnTimer = 0; if (naturalSpawn) MobSpawner::tick(this, true, false); }
 
     if ((w->time % 40) == 0 && naturalSpawn) MobSpawner::tick(this, false, true, true);
+    Mob::tickExtraWandering(this);
 
     for (size_t i = 0; i < entities.size(); i++) {
         Entity* e = entities[i];
@@ -584,6 +585,10 @@ void Level::tickEntities() {
 #endif
 
             relinkIfMoved(e);
+        } else if (!e->removed && e->isMob() && e != (Entity*)player) {
+
+            ((Mob*)e)->noActionTime++;
+            ((Mob*)e)->checkDespawn();
         }
     }
     Minecart::soundTick();

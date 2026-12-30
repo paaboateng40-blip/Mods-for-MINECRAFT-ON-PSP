@@ -78,6 +78,10 @@ void pathInit(const char* argv0) {
 #endif
     if (!argv0 || !argv0[0])
         return;
+#if defined(PLATFORM_PS2)
+
+    if (!strncmp(argv0, "host:", 5) && argv0[5] && argv0[6] == ':') argv0 = "host:";
+#endif
     strncpy(g_base, argv0, sizeof(g_base) - 1);
     g_base[sizeof(g_base) - 1] = '\0';
 

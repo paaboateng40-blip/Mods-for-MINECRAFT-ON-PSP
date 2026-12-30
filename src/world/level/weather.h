@@ -6,6 +6,7 @@ struct World;
 
 void  weatherTick(World* w);
 void  weatherPrepare(World* w);
+void  weatherSet(World* w, bool rain, bool thunder);
 void  weatherStop(World* w);
 float weatherRainLevel(const World* w, float a);
 float weatherThunderLevel(const World* w, float a);

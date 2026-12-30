@@ -1,7 +1,9 @@
 
 #include "platform/boot.h"
 #include "platform/gc/gc.h"
+#include "world/level/chunk/chunk.h"
 #include <gccore.h>
+#include <ogc/lwp_watchdog.h>
 #include <fat.h>
 #include <sdcard/gcsd.h>
 #include <sys/iosupport.h>
@@ -11,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <dirent.h>
 #include <malloc.h>
 #include <strings.h>
 #include <unistd.h>
@@ -22,6 +25,7 @@ Entry* s_fst = 0;
 unsigned int s_entries = 0;
 const char* s_names = 0;
 mutex_t s_dvdLock = LWP_MUTEX_NULL;
+int s_iso = -1;
 const unsigned int WINDOW = 16384;
 alignas(32) unsigned char s_window[WINDOW];
 unsigned int s_winAt = 0, s_winLen = 0;
@@ -33,6 +37,7 @@ unsigned int s_pics = 0, s_picsAt = 0, s_picsEnd = 0;
 
 bool dvdRaw(void* p, unsigned int at, unsigned int len) {
     if (s_pics && at >= s_picsAt && at + len <= s_picsEnd) { aramRead(p, s_pics + (at - s_picsAt), len); return true; }
+    if (s_iso >= 0) return lseek(s_iso, at, SEEK_SET) == (off_t)at && read(s_iso, p, len) == (ssize_t)len;
     dvdcmdblk b;
     for (int tries = 0; tries < 3; tries++)
         if (DVD_ReadPrio(&b, p, len, at, 2) >= 0) return true;
@@ -142,9 +147,46 @@ int dDirNext(_reent* r, DIR_ITER* it, char* name, struct stat* st) {
 int dDirClose(_reent*, DIR_ITER*) { return 0; }
 devoptab_t s_dvd;
 
-bool dvdMount() {
+volatile int s_driveDone = 0;
+void driveCb(s32 result, dvdcmdblk*) { s_driveDone = result < 0 ? -1 : 1; }
+bool driveReady() {
+    static dvdcmdblk b;
     DVD_Init();
-    if (DVD_Mount() < 0) return false;
+    if (!DVD_MountAsync(&b, driveCb)) return false;
+    for (int t = 0, none = 0; t < 200 && none < 20 && !s_driveDone; t++) {
+        const s32 st = DVD_GetCmdBlockStatus(&b);
+        none = st == DVD_STATE_NO_DISK || st == DVD_STATE_COVER_OPEN || st == DVD_STATE_WRONG_DISK ? none + 1 : 0;
+        if (st == DVD_STATE_FATAL_ERROR) break;
+        usleep(100000);
+    }
+    return s_driveDone > 0;
+}
+
+int isoFind(const char* dir, int depth) {
+    DIR* d = opendir(dir);
+    if (!d) return -1;
+    int fd = -1;
+    char path[320];
+    while (dirent* e = fd < 0 ? readdir(d) : 0) {
+        if (e->d_name[0] == '.') continue;
+        const int n = snprintf(path, sizeof path - 1, "%s%s", dir, e->d_name);
+        if (n >= (int)sizeof path - 1) continue;
+        if (e->d_type == DT_DIR) {
+            if (depth < 2) { strcpy(path + n, "/"); fd = isoFind(path, depth + 1); }
+            continue;
+        }
+        if (n < 4 || (strcasecmp(path + n - 4, ".iso") && strcasecmp(path + n - 4, ".gcm"))) continue;
+        char id[6];
+        fd = open(path, O_RDONLY);
+        if (fd >= 0 && (read(fd, id, 6) != 6 || memcmp(id, "GMCEHB", 6) != 0)) { close(fd); fd = -1; }
+        if (fd >= 0) printf("boot: the disc is %s\n", path);
+    }
+    closedir(d);
+    return fd;
+}
+
+bool dvdMount() {
+    if (s_iso < 0 && !driveReady()) return false;
     LWP_MutexInit(&s_dvdLock, false);
     alignas(32) unsigned int h[8];
     LWP_MutexLock(s_dvdLock);
@@ -277,27 +319,27 @@ const char *s_assets = "sd:/mcgc/", *s_saves = "aram:/";
 bool s_sdBad = false;
 int s_card = GC_CARD_NONE;
 
-bool sdMount(const DISC_INTERFACE* io) {
-    if (!fatMount("sd", io, 0, 16, 8)) {
+bool sdMount(const DISC_INTERFACE* io) { return fatMount("sd", io, 0, 16, 8); }
+
+bool sdOpen(const DISC_INTERFACE* io, bool* canWrite) {
+    const char *const path = "sd:/mcgc/test.tmp", word[8] = "mcgc ok";
+    char back[8] = "";
+    *canWrite = false;
+    if (!sdMount(io)) {
         if (io->startup() && io->isInserted()) s_sdBad = true;
         return false;
     }
-    const char *const path = "sd:/mcgc/test.tmp", word[8] = "mcgc ok";
-    char back[8] = "";
     mkdir("sd:/mcgc", 0777);
-    FILE* f = fopen(path, "wb");
-    bool ok = f && fwrite(word, 1, 8, f) == 8;
-    if (f && fclose(f) != 0) ok = false;
-    if (ok) {
-        f = fopen(path, "rb");
-        ok = f && fread(back, 1, 8, f) == 8 && memcmp(back, word, 8) == 0;
-        if (f) fclose(f);
-    }
-    if (ok) { remove(path); return true; }
-    printf("boot: an SD card that cannot be written\n");
+    if (FILE* f = fopen(path, "wb")) { fwrite(word, 1, 8, f); fclose(f); }
     fatUnmount("sd");
-    s_sdBad = true;
-    return false;
+    if (!sdMount(io)) return false;
+    if (FILE* f = fopen(path, "rb")) {
+        *canWrite = fread(back, 1, 8, f) == 8 && memcmp(back, word, 8) == 0;
+        fclose(f);
+    }
+    if (*canWrite) remove(path);
+    else { printf("boot: an SD card that cannot be written\n"); s_sdBad = true; }
+    return true;
 }
 }
 const char* gcAssetBase() { return s_assets; }
@@ -317,13 +359,66 @@ unsigned int gcSaveFree() {
     return n > 0x7FFFFFFF ? 0x7FFFFFFF : (unsigned int)n;
 }
 
+namespace {
+u32 slotId(int chn) {
+    u32 id = ~0u;
+    u16 ask = 0;
+    if (!EXI_Lock(chn, EXI_DEVICE_0, 0)) return id;
+    if (EXI_Select(chn, EXI_DEVICE_0, EXI_SPEED1MHZ)) {
+        EXI_ImmEx(chn, &ask, 2, EXI_WRITE);
+        EXI_ImmEx(chn, &id, 4, EXI_READ);
+        EXI_Deselect(chn);
+    }
+    EXI_Unlock(chn);
+    return id;
+}
+bool sdStop(int chn) {
+    if (EXI_ProbeEx(chn) != 1) return false;
+    const u32 id = slotId(chn);
+    if (id && !(id & 0xFFFF0003) && (id & 0xFC) && slotId(chn) == id) return false;
+    if (!EXI_Lock(chn, EXI_DEVICE_0, 0)) return false;
+    if (EXI_Select(chn, EXI_DEVICE_0, EXI_SPEED1MHZ)) {
+        u8 stop[6] = { 0x4C, 0, 0, 0, 0, 0x61 }, b = 0;
+        EXI_ImmEx(chn, stop, 6, EXI_WRITE);
+        EXI_ImmEx(chn, &b, 1, EXI_READ);
+        const u64 t0 = gettime();
+        for (int same = 0; same < 8 && ticks_to_millisecs(gettime() - t0) < 500; same = b == 0xFF ? same + 1 : 0)
+            EXI_ImmEx(chn, &b, 1, EXI_READ);
+        EXI_Deselect(chn);
+    }
+    EXI_Unlock(chn);
+    return id != ~0u;
+}
+void slotsWait() {
+    for (int t = 0; t < 50 && (EXI_ProbeEx(EXI_CHANNEL_0) == 0 || EXI_ProbeEx(EXI_CHANNEL_1) == 0); t++) usleep(10000);
+}
+}
+
 void platformBoot() {
+#ifdef GC_LOG
     SYS_STDIO_Report(true);
+#endif
 
     static char out[1024];
     setvbuf(stdout, out, _IOLBF, sizeof out);
     lateStart();
     VIDEO_Init();
+
+    slotsWait();
+    bool again = false;
+    for (int chn = 0; chn < 3; chn++) again |= sdStop(chn);
+    if (again) { EXI_ProbeReset(); slotsWait(); }
+
+    const DISC_INTERFACE* saves = 0;
+    bool sd = false;
+    for (const DISC_INTERFACE* io : { &__io_gcsd2, &__io_gcsdb, &__io_gcsda }) {
+        if (!sdOpen(io, &sd)) continue;
+        s_iso = isoFind("sd:/", 0);
+        if (s_iso >= 0) break;
+        if (sd && !saves) saves = io;
+        fatUnmount("sd");
+    }
+    if (s_iso < 0) sd = saves && sdMount(saves);
     const bool disc = dvdMount();
     if (disc) s_assets = "dvd:/";
 
@@ -337,9 +432,6 @@ void platformBoot() {
     unsigned int lo = 0, hi = 0;
     if (disc) picsRange(&lo, &hi);
     if (!aramMount(sounds + (hi - lo) + CARD_ARAM + 32)) printf("boot: no room in the ARAM for the session's chunks\n");
-    bool sd = false;
-    for (const DISC_INTERFACE* io : { &__io_gcsd2, &__io_gcsdb, &__io_gcsda })
-        if (!sd) sd = sdMount(io);
     if (sd) s_saves = "sd:/mcgc/";
     else if ((s_card = cardMount()) == GC_CARD_OK) s_saves = "card:/";
     if (disc) picsLoad(lo, hi);
@@ -352,10 +444,90 @@ void platformSetupCallbacks(void (*onExit)(), void (*)(), void (*)()) {
 void platformDetect(int*, int*) {}
 void platformKeepAwake() {}
 bool platformStorageReady(const char*) { return true; }
+
+extern "C" const unsigned int gcGo[], gcGoEnd[];
+asm(R"(
+    .section .text
+    .balign 32
+    .global gcGo, gcGoEnd
+gcGo:
+    lwz 4, 0(3)
+    addi 3, 3, 4
+1:  lwz 5, 0(3)
+    lwz 6, 4(3)
+    lwz 7, 8(3)
+    addi 3, 3, 12
+    cmpwi 7, 0
+    beq 3f
+    mtctr 7
+2:  lwz 8, 0(6)
+    stw 8, 0(5)
+    dcbst 0, 5
+    sync
+    icbi 0, 5
+    addi 5, 5, 4
+    addi 6, 6, 4
+    bdnz 2b
+    b 1b
+3:  sync
+    isync
+    mtlr 4
+    blr
+gcGoEnd:
+)");
+unsigned int* s_go = 0;
+bool swissLoad() {
+    char path[320] = "";
+    FILE* f = 0;
+    for (const char* n : { "sd:/ipl.dol", "sd:/boot.dol", "sd:/autoexec.dol" })
+        if (!f && (f = fopen(n, "rb"))) strcpy(path, n);
+    if (!f)
+        if (DIR* d = opendir("sd:/")) {
+            while (dirent* e = readdir(d)) {
+                const size_t n = strlen(e->d_name);
+                if (n > 8 && !strncasecmp(e->d_name, "swiss", 5) && !strcasecmp(e->d_name + n - 4, ".dol")) { snprintf(path, sizeof path, "sd:/%s", e->d_name); f = fopen(path, "rb"); break; }
+            }
+            closedir(d);
+        }
+    unsigned char* const mem = (unsigned char*)chunkMeshPoolMem();
+    const unsigned int room = chunkMeshPoolBytes() - 1024;
+    if (!f) return false;
+    if (!mem) { fclose(f); return false; }
+    const unsigned int size = fread(mem, 1, room, f);
+    const bool whole = size > 0x100 && fgetc(f) == EOF;
+    fclose(f);
+
+    const unsigned int* const h = (const unsigned int*)mem;
+    const unsigned int m0 = (unsigned int)mem, m1 = m0 + room + 1024, start = h[56];
+    unsigned int* go = (unsigned int*)(mem + room);
+    bool ok = whole, entry = false;
+    *go++ = start;
+    for (int i = 0; ok && i < 18; i++) {
+        const unsigned int at = h[i], to = h[18 + i], n = (h[36 + i] + 3) & ~3u;
+        if (!n) continue;
+        ok = !((at | to) & 3) && n <= size && at <= size && at + (h[36 + i]) <= size && to >= 0x80003100 && to < 0x81700000 && to + n <= 0x81700000 && (to + n <= m0 || to >= m1);
+        if (start >= to && start < to + n) entry = true;
+        *go++ = to; *go++ = m0 + at; *go++ = n >> 2;
+    }
+    go[0] = go[1] = go[2] = 0;
+    if (!ok || !entry) { printf("boot: %s cannot be started\n", path); return false; }
+    s_go = (unsigned int*)(mem + room);
+    memcpy(s_go + 64, gcGo, (gcGoEnd - gcGo) * 4);
+    DCFlushRange(s_go, 1024);
+    ICInvalidateRange(s_go, 1024);
+    printf("boot: back to %s\n", path);
+    return true;
+}
 void platformExit() {
     lateWrite();
+    const bool swiss = swissLoad();
     fatUnmount("sd");
     fatUnmount("card");
     cardFlush();
+    if (swiss) {
+        SYS_ResetSystem(SYS_SHUTDOWN, 0, 0);
+        IRQ_Disable();
+        ((void (*)(unsigned int*))(s_go + 64))(s_go);
+    }
     exit(0);
 }

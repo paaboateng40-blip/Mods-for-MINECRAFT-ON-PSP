@@ -1,6 +1,7 @@
 
 #include "render/render_manager.h"
 #include "platform/input.h"
+#include "platform/time.h"
 
 #include "client/player/player.h"
 #include "client/gui/screens/screen.h"
@@ -14,6 +15,11 @@
 #include "platform/audio/sound.h"
 #include "world/level/level.h"
 #include "world/level/game_options.h"
+#include "world/level/dimension.h"
+#include "world/level/weather.h"
+#include "world/level/world.h"
+#include "client/gamemode/gamemode.h"
+#include "client/gui/screens/lce/lce_screen.h"
 #include "world/entity/local_player.h"
 #include "world/inventory/inventory.h"
 
@@ -31,13 +37,72 @@ const float BUTTON_Y = 50.0f;
 const float PANEL_Y = 74.0f;
 const float PANEL_H = 154.0f;
 
-const unsigned int PANEL_SEE_THROUGH = 0xB0FFFFFFu;
+#if defined(PLATFORM_3DS)
+const float PANEL_CLEAR = 0.7f;
+#else
+const float PANEL_CLEAR = 0.5f;
+#endif
+const float PANEL_FADE_S = 20.0f / 30.0f;
+float s_panelA = PANEL_CLEAR, s_panelAt = 0.0f;
+
+unsigned int panelTint(bool solid) {
+    const float now = nowSeconds(), step = (now - s_panelAt) * (1.0f - PANEL_CLEAR) / PANEL_FADE_S;
+    s_panelAt = now;
+    s_panelA = solid ? fminf(s_panelA + step, 1.0f) : fmaxf(s_panelA - step, PANEL_CLEAR);
+    return ((unsigned int)(s_panelA * 255.0f) << 24) | 0x00FFFFFFu;
+}
 
 Page s_page = PAGE_INFO;
 int  s_sel = 0;
 
 bool s_invisible, s_fly, s_hunger;
-bool s_fire, s_tnt;
+
+enum HostKind { H_OPTION, H_RULE, H_RULE_OFF, H_DAY, H_NIGHT, H_DIFFICULTY, H_MODE, H_SPAWN, H_WEATHER };
+struct HostRow { const char* label; HostKind kind; int bit; };
+const HostRow kHost[] = {
+    { "Fire Spreads",          H_OPTION, HOST_FIRE_SPREADS },
+    { "TNT Explodes",          H_OPTION, HOST_TNT },
+    { "Daylight Cycle",        H_RULE, RULE_DAYLIGHT_CYCLE },
+    { "Keep Inventory",        H_RULE, RULE_KEEP_INVENTORY },
+    { "Mob Spawning",          H_RULE, RULE_MOB_SPAWNING },
+    { "Mob Griefing",          H_RULE, RULE_MOB_GRIEFING },
+    { "Set Day",               H_DAY, 0 },
+    { "Set Night",             H_NIGHT, 0 },
+    { "Difficulty",            H_DIFFICULTY, 0 },
+    { "Game Mode",             H_MODE, 0 },
+    { "Set World Spawn Point", H_SPAWN, 0 },
+    { "Weather",               H_WEATHER, 0 },
+    { "Weather Cycle",         H_RULE_OFF, RULE_WEATHER_FIXED },
+    { "Mob Loot",              H_RULE, RULE_MOB_LOOT },
+    { "Tile Drops",            H_RULE, RULE_TILE_DROPS },
+    { "Natural Regeneration",  H_RULE, RULE_NATURAL_REGEN },
+};
+const int HOST_ROWS = (int)(sizeof(kHost) / sizeof(kHost[0]));
+int   s_host[HOST_ROWS];
+float s_hostPos = 0.0f;
+
+const float HOST_W = 200.0f, HOST_H = 200.0f, HOST_Y = 28.0f, HOST_PAD = 8.0f;
+const float HOST_ARROWS = 13.0f;
+const float HOST_ROOM = HOST_H - 2.0f * HOST_PAD - HOST_ARROWS;
+const float HOST_CAPTION = 12.0f;
+
+bool hostIsTick(int i) { return kHost[i].kind <= H_RULE_OFF; }
+bool hostIsButton(int i) { return kHost[i].kind == H_DAY || kHost[i].kind == H_NIGHT || kHost[i].kind == H_SPAWN; }
+int hostSteps(int i) { return kHost[i].kind == H_DIFFICULTY ? 4 : kHost[i].kind == H_WEATHER ? 3 : 2; }
+float hostRowH(int i) {
+    return hostIsTick(i) ? LCE_CHECK_H : hostIsButton(i) ? LCE_BTN_H
+         : LA_SLIDER_TRACK_H + 3.0f + (kHost[i].kind == H_WEATHER ? HOST_CAPTION : 0.0f);
+}
+float hostTop(int i) {
+    float y = 0.0f;
+    while (i-- > 0) y += hostRowH(i);
+    return y;
+}
+
+bool hostEnabled(int i) {
+    if (hostIsTick(i) || kHost[i].kind == H_DIFFICULTY) return true;
+    return gameOption(HOST_PRIVILEGES);
+}
 
 enum PlayerRow { ROW_INVISIBLE, ROW_FLY, ROW_HUNGER };
 int playerRows(int* out) {
@@ -111,18 +176,78 @@ void closePlayerOptions() {
     s_sel = 1;
 }
 
+int hostRead(int i) {
+    switch (kHost[i].kind) {
+        case H_OPTION:     return gameOption(kHost[i].bit);
+        case H_RULE:       return gameRule(kHost[i].bit);
+        case H_RULE_OFF:   return !gameRule(kHost[i].bit);
+        case H_DIFFICULTY: return lceDifficulty();
+        case H_MODE:       return g_level.player->inventory->isCreative();
+        case H_WEATHER:    return !g_level.w->raining ? 0 : g_level.w->thundering ? 2 : 1;
+        default:           return 0;
+    }
+}
+
 void openHostOptions() {
-    s_fire = gameOption(HOST_FIRE_SPREADS);
-    s_tnt = gameOption(HOST_TNT);
+    for (int i = 0; i < HOST_ROWS; i++) s_host[i] = hostRead(i);
     s_page = PAGE_HOST;
     s_sel = 0;
+    s_hostPos = 0.0f;
 }
 
 void closeHostOptions() {
-    gameOptionSet(HOST_FIRE_SPREADS, s_fire);
-    gameOptionSet(HOST_TNT, s_tnt);
+    char msg[64];
+    for (int i = 0; i < HOST_ROWS; i++) {
+        const int v = s_host[i];
+        if (!hostEnabled(i) || v == hostRead(i)) continue;
+        switch (kHost[i].kind) {
+            case H_OPTION:   gameOptionSet(kHost[i].bit, v != 0); break;
+            case H_RULE:     gameRuleSet(kHost[i].bit, v != 0); break;
+            case H_RULE_OFF: gameRuleSet(kHost[i].bit, !v); break;
+            case H_MODE:
+                gameModeSwitch(v);
+                snprintf(msg, sizeof(msg), "Set own game mode to %s", lceGameModeName(v));
+                hudChatMessage(msg);
+                break;
+            case H_WEATHER:
+                weatherSet(g_level.w, v > 0, v == 2);
+                hudChatMessage(v == 0 ? "Changing to clear weather" : v == 1 ? "Changing to rainy weather"
+                                      : "Changing to rain and thunder");
+                break;
+            case H_DIFFICULTY: {
+                int cat, row;
+                if (optionFind("Difficulty", &cat, &row)) { optionSetIndex(cat, row, v); optionsSaveLater(); }
+                snprintf(msg, sizeof(msg), "Set game difficulty to %s", lceDifficultyName(v));
+                hudChatMessage(msg);
+                break;
+            }
+            default: break;
+        }
+    }
     s_page = PAGE_INFO;
     s_sel = 0;
+}
+
+void hostPress(int i) {
+    World* w = g_level.w;
+    if (kHost[i].kind == H_SPAWN) {
+        if (!dimIsNatural()) {
+            hudChatMessage("Failed to set the world spawn point. You must be in the Overworld to perform this action.");
+            return;
+        }
+        const LocalPlayer* p = g_level.player;
+        const int x = (int)floorf(p->x), y = (int)floorf(p->bb.y0 + 0.001f), z = (int)floorf(p->z);
+        g_level.setSpawnPos(x, y + 1, z);
+        char msg[80];
+        snprintf(msg, sizeof(msg), "Set the world spawn point to (%d, %d, %d)", x, y, z);
+        hudChatMessage(msg);
+        return;
+    }
+    const long at = kHost[i].kind == H_NIGHT ? 12500 : 0;
+    long t = w->dayTime - w->dayTime % TICKS_PER_DAY + at;
+    if (t <= w->dayTime) t += TICKS_PER_DAY;
+    w->dayTime = t;
+    hudChatMessage(at ? "Set the time to night" : "Set the time to day");
 }
 
 void moveSel(unsigned int pressed, int n) {
@@ -168,13 +293,81 @@ void GameInfoScreen::handleInput(MenuState&, unsigned int pressed, unsigned int)
         }
         return;
     }
-    moveSel(pressed, 2);
     if (pressed & BTN_CIRCLE) { uiSound(UI_SFX_BACK); closeHostOptions(); return; }
-    if (pressed & (BTN_CROSS | BTN_LEFT | BTN_RIGHT)) {
-        uiSound(UI_SFX_PRESS);
-        if (s_sel == 0) s_fire = !s_fire;
-        else            s_tnt = !s_tnt;
+    moveSel(pressed, HOST_ROWS);
+    if (!hostEnabled(s_sel)) return;
+    if (hostIsButton(s_sel)) {
+        if (pressed & BTN_CROSS) { uiSound(UI_SFX_PRESS); hostPress(s_sel); }
+    } else if (hostIsTick(s_sel)) {
+        if (pressed & (BTN_CROSS | BTN_LEFT | BTN_RIGHT)) { uiSound(UI_SFX_PRESS); s_host[s_sel] = !s_host[s_sel]; }
+    } else {
+        const int v = s_host[s_sel] + ((pressed & BTN_RIGHT) ? 1 : (pressed & BTN_LEFT) ? -1 : 0);
+        if (v != s_host[s_sel] && v >= 0 && v < hostSteps(s_sel)) { uiSound(UI_SFX_FOCUS); s_host[s_sel] = v; }
     }
+}
+
+void drawHostRow(int i, float x, float y, float w) {
+    const bool on = hostEnabled(i), sel = s_sel == i;
+    if (hostIsTick(i)) { lceCheckRow(x, y, kHost[i].label, s_host[i] != 0, sel); return; }
+    if (hostIsButton(i)) {
+        const bool lit = on && menuFocusShown(sel);
+        const unsigned int art = on ? LCE_WHITE : 0xFF787878u;
+        if (lit) lceBlitTiledX(LA_BTN_OVER, x, y, w, 4.0f, art);
+        else     lceBlitTiledX(LA_BTN_NORM, x, y, w, 4.0f, art);
+#if defined(MENU_POINTER)
+        if (on) inputPcWidget(x, y, w, LCE_BTN_H, sel, PC_WIDGET_BUTTON);
+#endif
+        lceTextFlatCentered(x + w * 0.5f, y + (LCE_BTN_H - LCE_TEXT_H) * 0.5f, kHost[i].label,
+                            !on ? LCE_DISABLED : lit ? LCE_ACCENT : LCE_TEXT_COL, LCE_TEXT_1);
+        return;
+    }
+    static const char* const kWeather[] = { "Clear", "Rain", "Thunder" };
+    const int v = s_host[i];
+    char buf[48];
+    if (kHost[i].kind == H_WEATHER) {
+        lceTextFlat(x, y + 2.0f, kHost[i].label, LCE_PANEL_TEXT, LCE_TEXT_1);
+        y += HOST_CAPTION;
+        snprintf(buf, sizeof(buf), "%s", kWeather[v]);
+    } else {
+        snprintf(buf, sizeof(buf), "%s: %s", kHost[i].label,
+                 kHost[i].kind == H_MODE ? lceGameModeName(v) : lceDifficultyName(v));
+    }
+    lceSliderButton(x, y + 1.5f, w, buf, (float)v / (float)(hostSteps(i) - 1), sel, on);
+}
+
+void drawHostList() {
+    const float x0 = (480.0f - HOST_W) * 0.5f, x = x0 + HOST_PAD, y0 = HOST_Y + HOST_PAD, w = HOST_W - 2.0f * HOST_PAD;
+    const float most = hostTop(HOST_ROWS) - HOST_ROOM;
+    lcePanel(x0, HOST_Y, HOST_W, HOST_H);
+
+#if defined(MENU_SLIDE)
+    if (!inputTouchLast())
+#endif
+    {
+        int from = 0;
+        while (hostTop(from) < s_hostPos - 0.5f) from++;
+        if (s_sel < from) from = s_sel;
+        while (hostTop(s_sel + 1) - hostTop(from) > HOST_ROOM) from++;
+        s_hostPos = hostTop(from);
+    }
+#if defined(MENU_SLIDE)
+    const bool slid = inputTouchActive();
+    if (slid) {
+        inputTouchSlide(false, &s_hostPos, most);
+        inputTouchClip(x0, y0, HOST_W, HOST_ROOM, s_hostPos);
+    }
+#else
+    const bool slid = false;
+#endif
+    for (int i = 0; i < HOST_ROWS; i++) {
+        const float y = hostTop(i) - (slid ? 0.0f : s_hostPos);
+        if (!slid && (y < -0.5f || y + hostRowH(i) > HOST_ROOM + 0.5f)) continue;
+        drawHostRow(i, x, y0 + y, w);
+    }
+#if defined(MENU_SLIDE)
+    if (slid) inputTouchClipEnd();
+#endif
+    lceScrollArrows(x + w, HOST_Y + HOST_H - HOST_PAD - LA_SCROLL_DOWN_H, s_hostPos > 1.0f, s_hostPos < most - 1.0f);
 }
 
 void drawPlayerIcon(float x, float y, float size) {
@@ -186,15 +379,11 @@ void drawPlayerIcon(float x, float y, float size) {
 }
 
 const float OPT_PAD = 8.0f, OPT_HEAD_H = 22.0f, ICON = 16.0f;
-float optionsPanel(int rows, bool withIcon, const char* head) {
+float optionsPanel(int rows, const char* head) {
     const float h = OPT_PAD + OPT_HEAD_H + rows * LCE_CHECK_H + OPT_PAD;
     lcePanel(PANEL_X, PANEL_Y, PANEL_W, h);
-    float tx = PANEL_X + OPT_PAD;
-    if (withIcon) {
-        drawPlayerIcon(tx, PANEL_Y + OPT_PAD + (OPT_HEAD_H - ICON) * 0.5f - 2.0f, ICON);
-        tx += ICON + 6.0f;
-    }
-    lceTextFlat(tx, PANEL_Y + OPT_PAD + (OPT_HEAD_H - LCE_TEXT_H) * 0.5f - 2.0f, head, LCE_PANEL_TEXT, LCE_TEXT_1);
+    drawPlayerIcon(PANEL_X + OPT_PAD, PANEL_Y + OPT_PAD + (OPT_HEAD_H - ICON) * 0.5f - 2.0f, ICON);
+    lceTextFlat(PANEL_X + OPT_PAD + ICON + 6.0f, PANEL_Y + OPT_PAD + (OPT_HEAD_H - LCE_TEXT_H) * 0.5f - 2.0f, head, LCE_PANEL_TEXT, LCE_TEXT_1);
     return PANEL_Y + OPT_PAD + OPT_HEAD_H;
 }
 
@@ -209,7 +398,7 @@ void GameInfoScreen::renderContent(MenuState& s) {
         lceTextFlatCentered(PANEL_X + PANEL_W * 0.5f, BUTTON_Y + (LCE_BTN_H - LCE_TEXT_H) * 0.5f, "Host Options",
                             menuFocusShown(s_sel == 0) ? LCE_ACCENT : LCE_TEXT_COL, LCE_TEXT_1);
 
-        lceNinePatch(LA_PANEL_X, LA_PANEL_Y, LA_PANEL_CELL, PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_SEE_THROUGH);
+        lceNinePatch(LA_PANEL_X, LA_PANEL_Y, LA_PANEL_CELL, PANEL_X, PANEL_Y, PANEL_W, PANEL_H, panelTint(menuFocusShown(s_sel == 1)));
         lceTextFlat(PANEL_X + OPT_PAD, PANEL_Y + 6.0f, "Players/Invite", LCE_PANEL_TEXT, LCE_TEXT_1);
 
         const float rx = PANEL_X + OPT_PAD, rw = PANEL_W - 2.0f * OPT_PAD, ry = PANEL_Y + 20.0f;
@@ -226,13 +415,11 @@ void GameInfoScreen::renderContent(MenuState& s) {
     } else if (s_page == PAGE_PLAYER) {
         int rows[3];
         const int n = playerRows(rows);
-        const float y0 = optionsPanel(n, true, pausePlayerName());
+        const float y0 = optionsPanel(n, pausePlayerName());
         for (int i = 0; i < n; i++)
             lceCheckRow(PANEL_X + OPT_PAD, y0 + i * LCE_CHECK_H, rowLabel(rows[i]), *rowValue(rows[i]), s_sel == i);
     } else {
-        const float y0 = optionsPanel(2, false, "Host Options");
-        lceCheckRow(PANEL_X + OPT_PAD, y0, "Fire Spreads", s_fire, s_sel == 0);
-        lceCheckRow(PANEL_X + OPT_PAD, y0 + LCE_CHECK_H, "TNT Explodes", s_tnt, s_sel == 1);
+        drawHostList();
     }
 
     {
@@ -253,6 +440,8 @@ void gameInfoOpen() {
     g_gameInfoOpen = true;
     s_page = PAGE_INFO;
     s_sel = 0;
+    s_panelA = PANEL_CLEAR;
+    s_panelAt = nowSeconds();
 }
 
 Screen& gameInfoScreen() { return s_screen; }

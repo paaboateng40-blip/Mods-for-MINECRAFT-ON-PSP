@@ -9,7 +9,7 @@ class PathfinderMob;
 namespace RandomPos {
 
     bool generateRandomPos(Vec3& res, PathfinderMob* mob, int xzRange, int yRange,
-                           const Vec3* bias);
+                           const Vec3* bias, int quadrant = -1);
 }
 
 #endif

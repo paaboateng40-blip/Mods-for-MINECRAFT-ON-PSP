@@ -1259,7 +1259,14 @@ void hotbarDraw(MenuState& s) {
         g_renderer.UiShift(0, 0);
         if (lce) {
             textureBind(&s.guiAtlas);
-            spriteDraw(&s.guiAtlas, 232.0f, 128.0f, 15.0f, 15.0f, LA_H_CROSSHAIR, chTint);
+
+#if defined(PLATFORM_ANDROID) || !(defined(PLATFORM_PC) || defined(PLATFORM_TV) || defined(PLATFORM_3DS))
+            const bool big = false;
+#else
+            const bool big = g_hudStyle != HUD_SIZE_1;
+#endif
+            if (big) spriteDraw(&s.guiAtlas, 225.0f, 121.0f, 30.0f, 30.0f, LA_H_CROSSHAIR, chTint);
+            else spriteDraw(&s.guiAtlas, 232.0f, 128.0f, 15.0f, 15.0f, LA_H_CROSSHAIR, chTint);
         } else {
             textureBind(&s.guiAtlas);
             spriteDraw(&s.guiAtlas, 240.0f - 7.5f * HUD_S, 136.0f - 7.5f * HUD_S, 15.0f * HUD_S, 15.0f * HUD_S,

@@ -255,7 +255,7 @@ void lceLoadWorld(LceState& s, int index) {
         worldListSetGameMode(&m.worlds, index, s.gameMode);
 
     const int host = lceHostOptionsOf(s) | (m.worlds.hostOptions[index] & HOST_BEEN_IN_CREATIVE);
-    const int rules = lceGameRulesOf(s);
+    const int rules = lceGameRulesOf(s) | (m.worlds.gameRules[index] & RULE_WEATHER_FIXED);
     if (host != m.worlds.hostOptions[index] || rules != m.worlds.gameRules[index])
         worldListSetOptions(&m.worlds, index, host, rules);
     snprintf(m.statusMsg, sizeof(m.statusMsg), "Loading: %s", m.worlds.names[index]);

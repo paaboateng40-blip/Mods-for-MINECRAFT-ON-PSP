@@ -76,6 +76,9 @@ public:
 
     virtual bool removeWhenFarAway() { return true; }
 
+    static void tickExtraWandering(Level* level);
+    int extraWanderQuadrant() const;
+
     virtual void finalizeMobSpawn() {}
 
     virtual bool isWaterMob() { return false; }

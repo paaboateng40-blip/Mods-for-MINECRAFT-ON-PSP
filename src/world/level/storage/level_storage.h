@@ -40,6 +40,7 @@ void setActiveWorld(const char* absDir, long long seed, int gameType, const char
 const char* getActiveDir();
 long long getActiveSeed();
 int getActiveGameType();
+void setActiveGameType(int gameType);
 int getActiveWorldType();
 
 bool getActiveMapFeatures();

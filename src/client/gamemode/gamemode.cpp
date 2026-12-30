@@ -10,6 +10,7 @@
 #include "world/entity/tripod_camera.h"
 #include "client/player/player_state.h"
 #include "world/level/world.h"
+#include "world/level/storage/level_storage.h"
 #include "world/level/dimension.h"
 #include "world/level/game_options.h"
 #include "client/achievements.h"
@@ -657,15 +658,30 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
 
 GameMode* g_gameMode = 0;
 
-void gameModeInit(int gameType) {
+void activeWorldSetGameMode(int gameType);
+
+static void gameModeMake(bool creative) {
     delete g_gameMode;
-    bool creative = (gameType == 1);
     g_gameMode = creative ? (GameMode*)new CreativeMode()
                           : (GameMode*)new SurvivalMode();
+}
+
+void gameModeInit(int gameType) {
+    bool creative = (gameType == 1);
+    gameModeMake(creative);
 
     g_level.player->inventory->reinit(creative);
     if (creative) gameOptionSet(HOST_BEEN_IN_CREATIVE, true);
     hintsInit(tutorial::tutorialMode());
+}
+void gameModeSwitch(int gameType) {
+    const bool creative = gameType == 1;
+    if (!g_gameMode || g_gameMode->isCreative() == creative) return;
+    gameModeMake(creative);
+    g_level.player->inventory->setCreative(creative);
+    if (creative) gameOptionSet(HOST_BEEN_IN_CREATIVE, true);
+    LevelStorage::setActiveGameType(gameType);
+    activeWorldSetGameMode(gameType);
 }
 void gameModeShutdown() {
     delete g_gameMode; g_gameMode = 0;

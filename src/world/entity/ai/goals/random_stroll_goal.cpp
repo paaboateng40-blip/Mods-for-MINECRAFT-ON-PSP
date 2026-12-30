@@ -9,7 +9,11 @@ RandomStrollGoal::RandomStrollGoal(PathfinderMob* mob, float speed)
 }
 
 bool RandomStrollGoal::canUse() {
-    if (mob->noActionTime > 99) return false;
+    if (mob->noActionTime > 99) {
+
+        const int quadrant = mob->extraWanderQuadrant();
+        return quadrant >= 0 && RandomPos::generateRandomPos(target, mob, 10, 7, 0, quadrant);
+    }
     if (Entity::sharedRandom.nextInt(120) != 0) return false;
     return RandomPos::generateRandomPos(target, mob, 10, 7, 0);
 }

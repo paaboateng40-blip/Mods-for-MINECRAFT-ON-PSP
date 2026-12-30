@@ -234,7 +234,10 @@ void inputPeek(InputPad* pad) {
     pad->lx = pad->ly = pad->rx = pad->ry = 128;
 
     PAD_ScanPads();
-    const unsigned int gc = PAD_ButtonsHeld(0);
+    unsigned int gc = PAD_ButtonsHeld(0);
+
+    if (PAD_TriggerL(0) > 60) gc |= PAD_TRIGGER_L;
+    if (PAD_TriggerR(0) > 60) gc |= PAD_TRIGGER_R;
     static const Map kGc[] = {
         { PAD_BUTTON_A, BTN_CROSS }, { PAD_BUTTON_X, BTN_CIRCLE }, { PAD_BUTTON_B, BTN_SQUARE },
         { PAD_BUTTON_Y, BTN_TRIANGLE }, { PAD_TRIGGER_L, BTN_LTRIGGER }, { PAD_TRIGGER_R, BTN_RTRIGGER },

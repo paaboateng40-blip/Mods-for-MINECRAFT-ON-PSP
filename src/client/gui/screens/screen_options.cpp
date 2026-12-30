@@ -118,6 +118,12 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
         { 0,       "Control Scheme", {"Layout 1", "Layout 2", "Layout 3", "Layout 4", "Layout 5"}, 5, 0,
           false, 0, 0, true },
 #endif
+
+#if defined(PLATFORM_ANDROID) || !(defined(PLATFORM_PC) || defined(PLATFORM_TV) || defined(PLATFORM_3DS))
+        { 0,       "Auto Swim",     {"Off", "On", 0, 0}, 2, 1 },
+#else
+        { 0,       "Auto Swim",     {"Off", "On", 0, 0}, 2, 0 },
+#endif
     },
     {
 
@@ -195,13 +201,13 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
 };
 
 #if defined(PLATFORM_PS2)
-static const int g_optionRowCount[OPT_CATEGORIES] = { 16, 5, 14, 9 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 16, 6, 14, 9 };
 #elif defined(PLATFORM_WII) || defined(PLATFORM_XBOX)
-static const int g_optionRowCount[OPT_CATEGORIES] = { 16, 5, 15, 9 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 16, 6, 15, 9 };
 #elif defined(PLATFORM_ANDROID)
-static const int g_optionRowCount[OPT_CATEGORIES] = { 17, 11, 12, 9 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 17, 12, 12, 9 };
 #else
-static const int g_optionRowCount[OPT_CATEGORIES] = { 15, 5, 12, 9 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 15, 6, 12, 9 };
 #endif
 static int g_optionValueIdx[OPT_CATEGORIES][OPT_MAX_ROWS];
 
@@ -220,6 +226,7 @@ extern int   g_autosave;
 extern int   g_blockOutline;
 extern int   g_animatedCharacter;
 extern int   g_autoJump;
+extern int   g_autoSwim;
 extern int   g_fpsCap30;
 extern int   g_hudStyle;
 extern float g_sensitivity;
@@ -332,6 +339,11 @@ static bool fancyFits(int rd) { return !g_lowMemPsp || rd == 0; }
 #define ROW_AUTOJUMP     2
 #define ROW_JPLAYOUT     3
 #define ROW_SCHEME       4
+#if defined(PLATFORM_ANDROID)
+#define ROW_AUTOSWIM    11
+#else
+#define ROW_AUTOSWIM     5
+#endif
 
 #define CAT_GAME        0
 #define ROW_DIFFICULTY  0
@@ -419,6 +431,7 @@ static void optionsApply() {
     g_blockOutline = g_optionValueIdx[CAT_GAME][ROW_BLOCKOUTLINE];
     g_animatedCharacter = g_optionValueIdx[CAT_GAME][ROW_ANIMCHAR];
     g_autoJump     = g_optionValueIdx[CAT_CONTROLS][ROW_AUTOJUMP];
+    g_autoSwim     = g_optionValueIdx[CAT_CONTROLS][ROW_AUTOSWIM];
 #if defined(PLATFORM_ANDROID)
     extern int g_splitControls;
     g_splitControls = g_optionValueIdx[CAT_CONTROLS][5];
@@ -528,6 +541,9 @@ static void optionsSetDefaults() {
     if (g_lowMemPsp) g_optionValueIdx[CAT_GRAPHICS][ROW_CLOUDS] = 2;
 #if defined(PLATFORM_TV) && !defined(PLATFORM_GC)
     g_optionValueIdx[CAT_GRAPHICS][ROW_LEAVES] = 2;
+#endif
+#if defined(PLATFORM_PS2)
+    g_optionValueIdx[CAT_GRAPHICS][ROW_FPSCAP30] = 1;
 #endif
 #if defined(PLATFORM_WII) || defined(PLATFORM_XBOX)
     g_optionValueIdx[CAT_GRAPHICS][ROW_WIDESCREEN] = renderGxTvIsWide();

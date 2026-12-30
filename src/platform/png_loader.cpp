@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <csetjmp>
+#include <new>
 
 struct PngReader {
     png_structp png;
@@ -79,11 +80,14 @@ PngReader* pngOpenMem(const unsigned char* data, unsigned int size, int* outW, i
     return pngOpenFile(fp, outW, outH);
 }
 
+static png_voidp pngAlloc(png_structp, png_alloc_size_t n) { return operator new(n, std::nothrow); }
+static void pngFree(png_structp, png_voidp p) { operator delete(p); }
+
 static PngReader* pngOpenFile(FILE* fp, int* outW, int* outH) {
 
     g_pngLastError[0] = 0;
-    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, 0,
-                                             pngErrorFn, pngWarnFn);
+    png_structp png = png_create_read_struct_2(PNG_LIBPNG_VER_STRING, 0, pngErrorFn, pngWarnFn,
+                                               0, pngAlloc, pngFree);
     if (!png) { fclose(fp); return 0; }
     png_infop info = png_create_info_struct(png);
     if (!info) { png_destroy_read_struct(&png, 0, 0); fclose(fp); return 0; }

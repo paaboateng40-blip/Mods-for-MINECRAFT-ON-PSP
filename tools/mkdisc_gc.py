@@ -70,6 +70,8 @@ def banner():
 def make(out, src, app, dol):
     for need in ("data/sound/sounds.bin", "data/sound/music.bin", "data/images/terrain.png"):
         if need not in src: raise ValueError("no %s: run tools/get_minecraft_files.pyw and choose GameCube" % need)
+    h = struct.unpack(">54I", dol[:216])
+    if max(h[18 + i] + h[36 + i] for i in range(18)) > 0x80700000: raise ValueError("the game is too big for the console's menu to load (apploader.c)")
     up = lambda n, a=2048: (n + a - 1) // a * a
     app += b"\0" * (-len(app) % 32)
     src = dict(src); src["opening.bnr"] = banner()

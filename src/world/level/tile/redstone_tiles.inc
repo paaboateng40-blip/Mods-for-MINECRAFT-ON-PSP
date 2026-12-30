@@ -1379,6 +1379,8 @@ struct PistonBaseTile : Tile {
     void triggerEvent(World* w, int x, int y, int z, int param1, int facing) {
         using namespace piston;
 
+        if ((worldData(w, x, y, z) & 7) != facing) return;
+
         if (getNeighborSignal(w, x, y, z, facing) != (param1 == TRIGGER_EXTEND)) return;
 
         {
@@ -1478,7 +1480,7 @@ struct PistonExtensionTile : Tile {
         const int t = worldBlock(w, x, y, z);
         if (t == BLOCK_PISTON || t == BLOCK_PISTON_STICKY) {
             const int bdata = worldData(w, x, y, z);
-            if (piston::isExtended(bdata)) {
+            if (piston::isExtended(bdata) && (bdata & 7) == (data & 7)) {
                 worldSpawnResources(w, x, y, z, (unsigned char)t, bdata);
                 worldSetTileUpdate(w, x, y, z, 0, 0);
             }
@@ -1488,7 +1490,8 @@ struct PistonExtensionTile : Tile {
         const int facing = worldData(w, x, y, z) & 7;
         const int bx = x - piston::STEP_X[facing], by = y - piston::STEP_Y[facing], bz = z - piston::STEP_Z[facing];
         const int tile = worldBlock(w, bx, by, bz);
-        if (tile != BLOCK_PISTON && tile != BLOCK_PISTON_STICKY) worldSetTileUpdate(w, x, y, z, 0, 0);
+
+        if ((tile != BLOCK_PISTON && tile != BLOCK_PISTON_STICKY) || (worldData(w, bx, by, bz) & 7) != facing) worldSetTileUpdate(w, x, y, z, 0, 0);
         else Tile::tiles[tile]->neighborChanged(w, bx, by, bz, type);
     }
 };

@@ -67,6 +67,7 @@ float chunkPackDecodeY(int q, int oy) { return (float)q / (float)POS_ENC + oy; }
 
 static MeshPool* s_pool = 0;
 static unsigned s_poolBytes = 0;
+static void* s_poolMem = 0;
 static MeshPool* s_spare = 0;
 static const unsigned SPARE_BYTES = 256u << 10;
 static SysSema s_poolLock = -1;
@@ -77,6 +78,7 @@ void chunkMeshPoolInit(void* mem, unsigned bytes) {
     alignas(MeshPool) static char room[sizeof(MeshPool)];
     s_pool = new (room) MeshPool(mem, bytes);
     s_poolBytes = bytes;
+    s_poolMem = mem;
 #if defined(PLATFORM_WII) || defined(PLATFORM_3DS) || defined(PLATFORM_XBOX)
     if (void* spare = memalign(64, SPARE_BYTES)) {
         alignas(MeshPool) static char spareRoom[sizeof(MeshPool)];
@@ -85,6 +87,7 @@ void chunkMeshPoolInit(void* mem, unsigned bytes) {
 #endif
 }
 unsigned chunkMeshPoolBytes() { return s_pool ? s_poolBytes : 0; }
+void* chunkMeshPoolMem() { return s_poolMem; }
 
 static volatile unsigned s_want = 0;
 void chunkMeshPoolForget() { s_want = 0; }

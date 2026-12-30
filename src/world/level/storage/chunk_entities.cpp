@@ -214,6 +214,14 @@ int censusKindOf(int t) {
     }
 }
 int censusStored(int kind) { return s_censusSum[kind]; }
+
+void censusForget(int n) {
+    const int cells = CENSUS_KINDS * CENSUS_SIDE * CENSUS_SIDE;
+    unsigned char* flat = &s_census[0][0];
+    int i = Entity::sharedRandom.nextInt(cells);
+    for (int seen = 0; seen < cells && n > 0; seen++, i = (i + 1) % cells)
+        if (flat[i]) { flat[i]--; s_censusSum[i / (CENSUS_SIDE * CENSUS_SIDE)]--; n--; }
+}
 void censusReset() { memset(s_census, 0, sizeof(s_census)); memset(s_censusSum, 0, sizeof(s_censusSum)); }
 int censusBytes() { return (int)sizeof(s_census); }
 void censusExport(void* out) { memcpy(out, s_census, sizeof(s_census)); }

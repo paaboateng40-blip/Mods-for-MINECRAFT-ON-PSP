@@ -485,7 +485,7 @@ void Player::sleepTick() {
                 long nt = w->dayTime + TICKS_PER_DAY;
                 w->dayTime = nt - (nt % TICKS_PER_DAY);
             }
-            weatherStop(w);
+            if (!gameRule(RULE_WEATHER_FIXED)) weatherStop(w);
             stopSleepInBed(false, true);
             return;
         }

@@ -1,6 +1,7 @@
 
 #include "world/level/dimension.h"
 #include "world/level/weather.h"
+#include "world/level/game_options.h"
 #include "world/level/world.h"
 #include "world/level/tile/tile.h"
 #include "world/level/tile/material.h"
@@ -37,14 +38,17 @@ void weatherTick(World* w) {
 
     if (w->lightningBoltTime > 0) w->lightningBoltTime--;
 
-    if (w->thunderTime <= 0) {
+    if (gameRule(RULE_WEATHER_FIXED)) {
+
+    } else if (w->thunderTime <= 0) {
         w->thunderTime = w->thundering ? rng().nextInt(20 * 60 * 10) + 20 * 60 * 3
                                        : rng().nextInt(LCE_TICKS_PER_DAY * 7) + LCE_TICKS_PER_DAY / 2;
     } else if (--w->thunderTime <= 0) {
         w->thundering = !w->thundering;
     }
 
-    if (w->rainTime <= 0) {
+    if (gameRule(RULE_WEATHER_FIXED)) {
+    } else if (w->rainTime <= 0) {
         w->rainTime = w->raining ? rng().nextInt(LCE_TICKS_PER_DAY / 2) + LCE_TICKS_PER_DAY / 2
                                  : rng().nextInt(LCE_TICKS_PER_DAY * 7) + LCE_TICKS_PER_DAY / 2;
     } else if (--w->rainTime <= 0) {
@@ -62,12 +66,13 @@ void weatherTick(World* w) {
     if (w->thunderLevel > 1) w->thunderLevel = 1;
 }
 
-void weatherStop(World* w) {
+void weatherSet(World* w, bool rain, bool thunder) {
     w->rainTime = 0;
-    w->raining = false;
+    w->raining = rain;
     w->thunderTime = 0;
-    w->thundering = false;
+    w->thundering = thunder;
 }
+void weatherStop(World* w) { weatherSet(w, false, false); }
 
 float weatherRainLevel(const World* w, float a) {
     return w->oRainLevel + (w->rainLevel - w->oRainLevel) * a;

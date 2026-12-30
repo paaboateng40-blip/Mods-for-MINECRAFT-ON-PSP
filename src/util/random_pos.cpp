@@ -6,7 +6,7 @@
 namespace RandomPos {
 
 bool generateRandomPos(Vec3& res, PathfinderMob* mob, int xzRange, int yRange,
-                       const Vec3* bias) {
+                       const Vec3* bias, int quadrant) {
     Random& random = Entity::sharedRandom;
     const int xzSpan = 2 * xzRange;
     const int ySpan  = 2 * yRange;
@@ -20,6 +20,10 @@ bool generateRandomPos(Vec3& res, PathfinderMob* mob, int xzRange, int yRange,
         int dx = (int)(random.nextInt(xzSpan)) - xzRange;
         int dy = (int)(random.nextInt(ySpan))  - yRange;
         int dz = (int)(random.nextInt(xzSpan)) - xzRange;
+        if (quadrant >= 0) {
+            dx = random.nextInt(xzRange) * ((quadrant & 1) ? -1 : 1);
+            dz = random.nextInt(xzRange) * ((quadrant & 2) ? -1 : 1);
+        }
         if (bias && (dz * bias->z + dx * bias->x) < 0.0f) continue;
 
         int xt = Mth::floor(mob->x) + dx;

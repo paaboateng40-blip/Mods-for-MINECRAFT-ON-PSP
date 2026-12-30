@@ -45,6 +45,7 @@ const Row kRows[] = {
     { LCE_SET_CONTROL,  "Swap Jump and Sneak",   "Swap Jump and Sneak" },
     { LCE_SET_CONTROL,  "Vibrate",               "Vibrate" },
 #endif
+    { LCE_SET_CONTROL,  "Auto Swim",             "Auto Swim" },
     { LCE_SET_CONTROL,  "Japanese Layout",       "Japanese Layout" },
 #if defined(PLATFORM_ANDROID)
     { LCE_SET_CONTROL,  "Sword Block",           "Sword Block" },

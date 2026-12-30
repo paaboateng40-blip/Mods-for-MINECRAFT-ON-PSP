@@ -37,7 +37,7 @@ for p; do
          python3 tools/mkdisc_gc.py --apploader "$game/disc/apploader.bin"; out=GameCube-WIP ;;
     xbox) need build/xbox/disc/default.xbe "run make -f Makefile.xbox xbe"
          game=$top/MCOLDGEN; mkdir -p "$game"
-         cp build/xbox/disc/default.xbe "$game/"; out=Xbox-WIP ;;
+         cp build/xbox/disc/default.xbe "$game/"; out=Xbox ;;
     3ds) need build/3ds/mcoldgen.3dsx "run make -f Makefile.3ds"
          game=$top/3ds/mcoldgen; mkdir -p "$game"
          cp build/3ds/mcoldgen.3dsx "$game/"; out=3DS ;;

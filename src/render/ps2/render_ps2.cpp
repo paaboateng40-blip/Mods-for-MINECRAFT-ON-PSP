@@ -647,7 +647,9 @@ unsigned int s_workFrom = 0;
 int s_workWorst = 40000, s_lateHold = 60;
 unsigned int s_lateUs = 0, s_lateMiss = 0;
 void lateStart(unsigned int drawn, unsigned int refreshes) {
-    const int refreshUs = !s_prog && graph_get_region() == GRAPH_MODE_PAL ? 20000 : 16683;
+
+    static const bool pal = graph_get_region() == GRAPH_MODE_PAL;
+    const int refreshUs = !s_prog && pal ? 20000 : 16683;
     const int slot = refreshUs * (g_fpsCap30 ? 2 : 1);
     int work = s_workFrom ? (int)(drawn - s_workFrom) : slot;
     if (work > slot || work < 0) work = slot;

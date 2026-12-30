@@ -29,6 +29,7 @@ extern World g_world;
 
 bool  g_lookCatchUp = false;
 int   g_autoJump = 1;
+int   g_autoSwim = 1;
 
 int g_fineAim = 1;
 float g_sensitivity = 1.0f;
@@ -277,7 +278,7 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     bool jumping = (btn & BTN_START) != 0 || autoJumpTime > 0;
 
     const bool inWater = isInWater();
-    if (inWater && yf > 0.0f && !onMount) jumping = true;
+    if (g_autoSwim && inWater && yf > 0.0f && !onMount) jumping = true;
 
     const bool inLiquid = inWater || isInLava();
 

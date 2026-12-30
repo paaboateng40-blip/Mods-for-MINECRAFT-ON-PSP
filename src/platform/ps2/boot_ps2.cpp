@@ -18,7 +18,7 @@
 #define IRX(n) extern "C" unsigned char n##_irx[]; extern "C" unsigned int size_##n##_irx;
 IRX(iomanX) IRX(fileXio) IRX(sio2man) IRX(padman) IRX(bdm) IRX(bdmfs_fatfs)
 IRX(usbd_mini) IRX(usbmass_bd_mini) IRX(mx4sio_bd) IRX(ps2dev9) IRX(ps2atad) IRX(ata_bd)
-IRX(ps2hdd) IRX(ps2fs)
+IRX(ps2hdd) IRX(ps2fs) IRX(mmceman)
 #undef IRX
 
 bool g_ps2OwnIop = false;
@@ -43,7 +43,20 @@ bool exists(const char* p) {
 
 namespace {
 
-void resetIop(bool pfs) {
+void usbStop() {
+    volatile unsigned int* const hc = (volatile unsigned int*)0xBF801600;
+    ee_kmode_enter();
+    hc[5] = ~0u;
+    hc[1] &= ~0x3Cu;
+    for (volatile int i = 0; i < 0x10000; i++) {}
+    hc[2] = 1;
+    hc[1] = 0;
+    for (int i = 0; i < 1000 && (hc[2] & 1); i++) {}
+    ee_kmode_exit();
+}
+enum Disk { BLOCK, PFS, MMCE };
+void resetIop(Disk disk) {
+    usbStop();
     while (!SifIopReset("", 0)) {}
     while (!SifIopSync()) {}
     SifInitRpc(0);
@@ -56,11 +69,17 @@ void resetIop(bool pfs) {
 #define LOAD(n) SifExecModuleBuffer(n##_irx, size_##n##_irx, 0, 0, &ret)
     LOAD(iomanX); LOAD(fileXio);
     LOAD(sio2man); LOAD(padman);
+    if (disk == MMCE) {
+        LOAD(mmceman);
+        fileXioInit();
+        g_ps2OwnIop = true;
+        return;
+    }
     LOAD(bdm); LOAD(bdmfs_fatfs);
     LOAD(usbd_mini); LOAD(usbmass_bd_mini);
     LOAD(mx4sio_bd);
     LOAD(ps2dev9); LOAD(ps2atad);
-    if (pfs) {
+    if (disk == PFS) {
 
         static const char hddArgs[] = "-o\0" "4\0" "-n\0" "20";
         static const char pfsArgs[] = "-m\0" "4\0" "-o\0" "10\0" "-n\0" "40";
@@ -85,12 +104,17 @@ const char* ps2StorageBoot(const char* argv0) {
         snprintf(part, sizeof part, "hdd0:%.*s", (int)(colon - p), p);
         const char* rest = colon + 1;
         if (strncmp(rest, "pfs:", 4) == 0) rest += 4;
-        resetIop(true);
+        resetIop(PFS);
         fileXioUmount("pfs0:");
         if (fileXioMount("pfs0:", part, FIO_MT_RDWR) < 0) return argv0;
         g_ps2Pfs = true;
         snprintf(path, sizeof path, "pfs0:%s%s", rest[0] == '/' ? "" : "/", rest);
         return path;
+    }
+    if (argv0 && strncmp(argv0, "mmce", 4) == 0) {
+        resetIop(MMCE);
+        for (int tries = 0; tries < 60 && !exists(argv0); tries++) DelayThread(100 * 1000);
+        return argv0;
     }
 
     static const char* const kBdm[] = { "mass", "ata", "usb", "sdc", "mx4sio" };
@@ -101,7 +125,7 @@ const char* ps2StorageBoot(const char* argv0) {
     const char* tail = strchr(argv0, ':');
     if (!tail) return argv0;
 
-    resetIop(false);
+    resetIop(BLOCK);
 
     static char path[320];
     for (int tries = 0; tries < 60; tries++) {

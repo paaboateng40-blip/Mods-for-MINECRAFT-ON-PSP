@@ -33,6 +33,12 @@ public:
             lceFill(X + 2, Y + 2, W - 4, H - 4, 0xFFC6C6C6u);
         }
         float y = Y + 14.0f;
+#if defined(PLATFORM_GC)
+        lceTextFlatCentered(X + W * 0.5f, y, "The game's disc was not found", 0xFF2020A0u, LCE_TEXT_1);
+        y = block(X + PAD, y + 17.0f, W - 2 * PAD, "The game looks for its .iso file on an SD card, then for a disc in the drive.") + 7.0f;
+        y = block(X + PAD, y, W - 2 * PAD, "Copy the .iso to an SD card in FAT32 format, not exFAT. It can be in a folder, and it can have any name.") + 7.0f;
+        block(X + PAD, y, W - 2 * PAD, "Put the card in an SD2SP2 or in a memory card slot adapter, then start the game again.");
+#else
         lceTextFlatCentered(X + W * 0.5f, y, "Minecraft's files are missing", 0xFF2020A0u, LCE_TEXT_1);
         y = block(X + PAD, y + 17.0f, W - 2 * PAD, "The textures, sounds and music do not come with this game. "
                   "They come from your own copy of Minecraft: Java Edition.") + 7.0f;
@@ -64,6 +70,7 @@ public:
         snprintf(at, sizeof at, "%s", savePath(""));
         lceTextClipped(X + PAD + NUMBER, y - 2.0f, at, 0xFF7A3A00u, LCE_TEXT_1, W - 2 * PAD - NUMBER, false);
 #endif
+#endif
         lceTextFlatCentered(X + W * 0.5f, Y + H - 20.0f, "github.com/Pencea-Flavius/OldGenCraft", LCE_PANEL_DIM, LCE_TEXT_1);
     }
     void handleInput(MenuState&, unsigned int, unsigned int) {}
@@ -77,13 +84,9 @@ private:
 }
 
 bool minecraftFilesMissing() {
-#if defined(PLATFORM_GC)
-    return false;
-#else
     FILE* f = fopen(assetPath("data/images/terrain.png"), "rb");
     if (f) fclose(f);
     return !f;
-#endif
 }
 
 Screen& missingFilesScreen(MenuState& s) {

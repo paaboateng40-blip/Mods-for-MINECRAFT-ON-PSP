@@ -459,8 +459,10 @@ void soundInit(void) {
     extern bool g_ps2OwnIop;
     if (!g_ps2OwnIop) sbv_patch_enable_lmb();
     int ret = 0;
+
+    static const char kAudsrvArgs[] = "thpri=36";
     if (SifExecModuleBuffer(libsd_irx, size_libsd_irx, 0, 0, &ret) < 0 ||
-        SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, 0, &ret) < 0 || audsrv_init() != 0) {
+        SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, sizeof kAudsrvArgs, kAudsrvArgs, &ret) < 0 || audsrv_init() != 0) {
         printf("[PS2S] audsrv failed to start -- silent\n");
         return;
     }

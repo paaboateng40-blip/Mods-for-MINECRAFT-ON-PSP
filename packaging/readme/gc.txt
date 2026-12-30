@@ -8,6 +8,11 @@ GameCube. It appears in this folder as Minecraft-Old-Gen-Edition.iso.
 The .iso starts like any other disc, from Dolphin, Swiss or
 a drive replacement.
 
+Swiss with an SD card (SD2SP2 or a memory card slot adapter): the card must be FAT32,
+not exFAT. Leave the .iso on it, at most two folders deep. The game reads its files
+from there, so the card has to stay in. To get back to Swiss with Exit Game, keep Swiss
+in the card's main folder too, as ipl.dol, boot.dol, autoexec.dol or swiss*.dol.
+
 Worlds are saved on an SD card (mcgc folder) if one is found, otherwise on the
 memory card in slot A. With neither, they are lost when the console turns off.
 
