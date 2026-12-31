@@ -7,6 +7,7 @@
 #include "client/renderer/item_hand.h"
 #include "client/renderer/item_model.h"
 #include "world/level/chunk/chunk.h"
+#include "gpu/terrain_names.h"
 #include "client/renderer/render.h"
 #include "gpu/texture.h"
 #include <math.h>
@@ -57,9 +58,9 @@ void FireballRenderer::renderFlame(Entity* e, float x, float y, float z, float )
     const float yo = e->y - e->bb.y0;
     const float r = 1.0f, xo = 0.5f;
 
-    const float T = 1.0f / 16.0f, HT = T / 32.0f;
-    const float u0 = 16.0f * T - HT, u1 = 15.0f * T + HT;
-    const float v0 = 1 * T + HT, v1 = 2 * T - HT;
+    const float T = TILE_UV, HT = T / 32.0f;
+    const float u0 = (texCol(TEX_fire_0) + 1) * T - HT, u1 = texCol(TEX_fire_0) * T + HT;
+    const float v0 = texRow(TEX_fire_0) * T + HT, v1 = (texRow(TEX_fire_0) + 1) * T - HT;
     const unsigned int c = 0xFFFFFFFFu;
     ChunkVertex q[6] = {
         { u1, v1, c, 0 - xo, 0 - yo,    0.0f },

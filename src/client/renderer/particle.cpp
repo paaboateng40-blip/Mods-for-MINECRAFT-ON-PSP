@@ -7,6 +7,7 @@ extern float g_camX, g_camY, g_camZ;
 #include "world/level/world.h"
 #include "world/level/levelgen/level_source.h"
 #include "world/level/chunk/chunk.h"
+#include "gpu/terrain_names.h"
 #include "gpu/texture.h"
 #include "world/level/level.h"
 #include "world/entity/entity.h"
@@ -1436,11 +1437,11 @@ void particlesRender(World* w, float yawDeg, float pitchDeg, float alpha,
                 u0 = ub + HT; u1 = ub + 4.0f * INV - HT;
                 v0 = vb + HT; v1 = vb + 4.0f * INV - HT;
             } else if (terr) {
-                const float HTT = (1.0f / 256.0f) / 64.0f;
-                float ub = ((p->tex & 15) + uoPx / 16.0f) / 16.0f;
-                float vb = ((p->tex >> 4) + voPx / 16.0f) / 16.0f;
-                u0 = ub + HTT; u1 = ub + 1.0f / 16.0f / 4 - HTT;
-                v0 = vb + HTT; v1 = vb + 1.0f / 16.0f / 4 - HTT;
+                const float HTT = (1.0f / 512.0f) / 64.0f;
+                float ub = ((p->tex & 31) + uoPx / 16.0f) / 32.0f;
+                float vb = ((p->tex >> 5) + voPx / 16.0f) / 32.0f;
+                u0 = ub + HTT; u1 = ub + 1.0f / 32.0f / 4 - HTT;
+                v0 = vb + HTT; v1 = vb + 1.0f / 32.0f / 4 - HTT;
             } else {
                 const float HTM = (1.0f / 128.0f) / 64.0f;
                 float ub = (p->tex % 16) / 16.0f, vb = (p->tex / 16) / 16.0f;
@@ -1502,7 +1503,7 @@ void particlesRender(World* w, float yawDeg, float pitchDeg, float alpha,
                 const int tex = 160 + 7 - s->age * 8 / s->lifetime;
                 r = 0.1f * s->size;
                 a = s->age > s->lifetime / 2 ? 1.0f - (s->age - s->lifetime / 2) / (float)s->lifetime : 1.0f;
-                u0 = (tex & 15) / 16.0f; v0 = (tex >> 4) / 16.0f; cell = 1.0f / 16.0f;
+                u0 = (tex & 31) / 32.0f; v0 = (tex >> 5) / 32.0f; cell = 1.0f / 32.0f;
             }
             const float u1 = u0 + cell - T, v1 = v0 + cell - T;
             u0 += T; v0 += T;

@@ -8,6 +8,7 @@
 #include "world/entity/entity.h"
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
+#include "gpu/terrain_names.h"
 #include "client/player/player_state.h"
 #include "platform/path.h"
 #include "gpu/texture.h"
@@ -160,7 +161,7 @@ void renderEntityFlame(float x, float y, float z, float bbY0, float w, float h) 
     float zo = 0.0f;
     int   ss = 0;
 
-    const float T = 1.0f / 16.0f, HT = T / 32.0f;
+    const float T = TILE_UV, HT = T / 32.0f;
     const unsigned int col = 0xFFFFFFFFu;
 
     struct FlameCache { float s, h, yo; void* verts; int count; unsigned int frame; };
@@ -178,8 +179,9 @@ void renderEntityFlame(float x, float y, float z, float bbY0, float w, float h) 
     s_vcount = 0;
     while (hh > 0.0f && s_vcount + 6 <= (int)(sizeof(s_verts) / sizeof(s_verts[0]))) {
         const int layer = ss & 1;
-        float u0 = 15.0f * T + HT, u1 = 16.0f * T - HT;
-        const float v0 = (1 + layer) * T + HT, v1 = (2 + layer) * T - HT;
+        const int ft = layer ? TEX_fire_1 : TEX_fire_0;
+        float u0 = texCol(ft) * T + HT, u1 = (texCol(ft) + 1) * T - HT;
+        const float v0 = texRow(ft) * T + HT, v1 = (texRow(ft) + 1) * T - HT;
         if ((ss / 2) % 2 == 0) { float t = u1; u1 = u0; u0 = t; }
 
         const float y0 =  0.0f - yo, y1 = 1.4f - yo;

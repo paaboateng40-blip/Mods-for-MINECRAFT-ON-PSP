@@ -301,6 +301,11 @@ static const int   kSquareChunks[4] = { 3, 4, 6, 8 };
 static const float kRenderDist[5] = { 12.0f, 16.0f, 24.0f, 40.0f, 56.0f };
 static const int   kSquareChunks[5] = { 2, 3, 4, 6, 8 };
 #define RENDER_DIST_RUNGS 5
+#elif defined(PLATFORM_PSP)
+
+static const float kRenderDist[5] = { 12.0f, 16.0f, 24.0f, 40.0f, 56.0f };
+static const int   kSquareChunks[5] = { 2, 3, 4, 6, 8 };
+#define RENDER_DIST_RUNGS 5
 #elif !defined(PLATFORM_PS2)
 
 static const float kRenderDist[4] = { 12.0f, 16.0f, 24.0f, 40.0f };

@@ -50,7 +50,7 @@ enum TerrainTex {
     TEX_furnace_front = 44,
     TEX_furnace_side = 45,
     TEX_dispenser_front = 46,
-    TEX_fire_1 = 31,
+    TEX_fire_1 = 47,
     TEX_sponge = 48,
     TEX_glass = 49,
     TEX_oreDiamond = 50,
@@ -262,11 +262,11 @@ enum TerrainTex {
     TEX_ancientdebris_bottom = 222,
     TEX_chorusflower = 223,
     TEX_netheriteblock = 239,
-    TEX_endrod = 47,
+    TEX_endrod = 256,
     TEX_chorusplant = 207,
 };
 
-static inline int texCol(int t) { return t & 15; }
-static inline int texRow(int t) { return t >> 4; }
+static inline int texCol(int t) { return t & 31; }
+static inline int texRow(int t) { return t >> 5; }
 
 #endif

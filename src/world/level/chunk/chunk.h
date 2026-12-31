@@ -457,7 +457,7 @@ static inline unsigned int color5650To8888(unsigned short c) {
     return 0xFF000000u | (b << 16) | (g << 8) | r;
 }
 
-#define TILE_UV (1.0f / 16.0f)
+#define TILE_UV (1.0f / 32.0f)
 
 #ifdef PLATFORM_PC
 #define UV_INSET(d) (TILE_UV / 256.0f)

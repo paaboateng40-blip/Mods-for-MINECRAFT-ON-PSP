@@ -49,6 +49,15 @@ const Texture* enderChestModelTexture() {
     return s_enderState > 0 ? &s_ender : 0;
 }
 
+static Texture s_shulker;
+static int s_shulkerState = 0;
+static const Texture* shulkerBoxModelTexture() {
+    if (s_shulkerState == 0)
+        s_shulkerState = (textureLoad16(assetPath("data/images/item/chest/shulker.png"), &s_shulker, TEX_FMT_5551) ||
+                          textureLoad16("data/images/item/chest/shulker.png", &s_shulker, TEX_FMT_5551)) ? 1 : -1;
+    return s_shulkerState > 0 ? &s_shulker : 0;
+}
+
 static const float S = 1.0f / 16.0f;
 
 enum { CP_LID, CP_LOCK, CP_BODY, CP_COUNT };
@@ -163,6 +172,8 @@ void renderChestTile(ChestTileEntity* chest, float a) {
     const Texture* tex = dbl ? &s_double : &s_single;
     if (chest->getTile() == BLOCK_TRAPPED_CHEST)
         if (const Texture* t = trappedChestModelTexture(dbl)) tex = t;
+    if (chest->getTile() == BLOCK_SHULKER_BOX)
+        if (const Texture* t = shulkerBoxModelTexture()) tex = t;
     renderChestModel(tex, chest->x, chest->y, chest->z, chest->getData(), open,
                      dbl, dbl ? chest->getModelOffsetX() : 0.0f, col);
 }

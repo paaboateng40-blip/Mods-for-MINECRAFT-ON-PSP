@@ -32,6 +32,7 @@
 #include "client/renderer/entity/entity_render_dispatcher.h"
 #include "client/renderer/tileentity/tile_entity_renderer.h"
 #include "world/level/chunk/chunk.h"
+#include "gpu/terrain_names.h"
 #include "platform/path.h"
 #include "client/renderer/item_hand.h"
 #include "client/renderer/entity/player_model.h"
@@ -1182,10 +1183,12 @@ static void fireScreenEffect() {
     const float size = 1.0f, z0 = -0.5f;
     const float x0 = -size / 2, x1 = x0 + size, y0 = -size / 2, y1 = y0 + size;
 
-    const float T = 1.0f / 16.0f, HT = T / 32.0f;
+    const float T = TILE_UV, HT = T / 32.0f;
+    static const int kFireTex[2] = { TEX_fire_0, TEX_fire_1 };
     for (int i = 0; i < 2; i++) {
-        const float u0 = 15.0f * T + HT, u1 = 16.0f * T - HT;
-        const float v0 = (1 + i) * T + HT, v1 = (2 + i) * T - HT;
+        const int ft = kFireTex[i];
+        const float u0 = texCol(ft) * T + HT, u1 = (texCol(ft) + 1) * T - HT;
+        const float v0 = texRow(ft) * T + HT, v1 = (texRow(ft) + 1) * T - HT;
         g_renderer.MatrixMode(Renderer::MATRIX_MODE_MODEL);
         g_renderer.MatrixSetIdentity();
         RenderVec3 tr = { -(i * 2 - 1) * 0.24f, -0.3f, 0.0f };
@@ -1271,13 +1274,15 @@ static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, fl
             ChunkVertex* mesh = (ChunkVertex*)g_renderer.FrameAlloc(total * sizeof(ChunkVertex));
             if (!mesh) return;
             memcpy(mesh, s_shape, total * sizeof(ChunkVertex));
-            const float T = 1.0f / 16.0f;
+            const float T = TILE_UV;
+            const int dt = TEX_destroy_0 + stage;
+            const int dCol = texCol(dt), dRow = texRow(dt);
             for (int t = 0; t + 2 < total; t += 3) {
                 ChunkVertex* v = mesh + t;
 
                 const int col = (int)floorf((v[0].u + v[1].u + v[2].u) / (3.0f * T));
                 const int row = (int)floorf((v[0].v + v[1].v + v[2].v) / (3.0f * T));
-                const float du = (stage - col) * T, dv = (15 - row) * T;
+                const float du = (dCol - col) * T, dv = (dRow - row) * T;
                 for (int k = 0; k < 3; k++) {
                     v[k].u += du; v[k].v += dv;
                     v[k].color = 0xFFFFFFFFu;
@@ -1314,11 +1319,12 @@ static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, fl
     if (nb <= 0) return;
 
     const float EPS = Renderer::OVERLAY_DEPTH_BIAS < 80 ? 0.002f : 0.01f;
-    const float T   = 1.0f / 16.0f;
+    const float T   = TILE_UV;
     const float HT  = T / 32.0f;
 
-    const float cu0 = stage * T + HT, cu1 = (stage + 1) * T - HT;
-    const float cv0 = 15 * T + HT,    cv1 = 16 * T - HT;
+    const int dt = TEX_destroy_0 + stage;
+    const float cu0 = texCol(dt) * T + HT, cu1 = (texCol(dt) + 1) * T - HT;
+    const float cv0 = texRow(dt) * T + HT, cv1 = (texRow(dt) + 1) * T - HT;
 
     static const unsigned char FQ[6][4][3] = {
         {{0,1,0},{1,1,0},{1,1,1},{0,1,1}},
