@@ -58,6 +58,15 @@ static inline float animRand() { return (float)rand() / (float)RAND_MAX; }
 #include "world/level/tile/entity/tile_entity_factory.h"
 #include "world/level/tile/portal_tile.h"
 #include "world/level/tile/redstone_ore.h"
+#include "nbt/compound_tag.h"
+#include "nbt/list_tag.h"
+#include "util/data_io.h"
+#include "world/item/item_instance.h"
+#include "client/player/player.h"
+#include "nbt/compound_tag.h"
+#include "nbt/list_tag.h"
+#include "nbt/tag.h"
+#include "util/data_io.h"
 #include "world/level/tile/rail_tile.h"
 #include "world/level/game_options.h"
 #include "world/level/tile/fire.h"
@@ -2401,12 +2410,131 @@ struct PurpurSlabTile : HalfSlabTile {
     Drop getResource(int) { return { BLOCK_PURPUR_SLAB, 1, 0 }; }
 };
 
+static bool shulkerSaveContents(ChestTileEntity* ce, ItemExtra* out) {
+    ListTag* list = new ListTag();
+    bool any = false;
+    for (int i = 0; i < ChestTileEntity::CONTAINER_SIZE; i++) {
+        ItemInstance* it = ce->container.getItem(i);
+        if (!it || it->isNull()) continue;
+        CompoundTag* s = new CompoundTag();
+        it->save(s);
+        s->putByte("Slot", (char)i);
+        list->add(s);
+        any = true;
+    }
+    if (!any) { delete list; return false; }
+    CompoundTag root;
+    root.put("Items", list);
+    MemWriter w;
+    root.write(&w);
+    if (w.buf.empty()) return false;
+    out->set(w.buf.data(), (int)w.buf.size());
+    return true;
+}
+
+struct ShulkerStash { int x, y, z; ItemExtra ex; };
+static ShulkerStash g_shulkerStash[4];
+
+static void shulkerStashPut(int x, int y, int z, const ItemExtra& ex) {
+    int slot = -1;
+    for (int i = 0; i < 4; i++) {
+        if (g_shulkerStash[i].ex.size() == 0) { slot = i; break; }
+        if (g_shulkerStash[i].x == x && g_shulkerStash[i].y == y && g_shulkerStash[i].z == z) { slot = i; break; }
+    }
+    if (slot < 0) return;
+    g_shulkerStash[slot].x = x; g_shulkerStash[slot].y = y; g_shulkerStash[slot].z = z;
+    g_shulkerStash[slot].ex = ex;
+}
+
+static bool shulkerStashTake(int x, int y, int z, ItemExtra* out) {
+    for (int i = 0; i < 4; i++) {
+        if (g_shulkerStash[i].ex.size() && g_shulkerStash[i].x == x && g_shulkerStash[i].y == y && g_shulkerStash[i].z == z) {
+            *out = g_shulkerStash[i].ex;
+            g_shulkerStash[i].ex.clear();
+            return true;
+        }
+    }
+    return false;
+}
+
+static void shulkerStashClear(int x, int y, int z) {
+    for (int i = 0; i < 4; i++) {
+        if (g_shulkerStash[i].ex.size() && g_shulkerStash[i].x == x && g_shulkerStash[i].y == y && g_shulkerStash[i].z == z)
+            g_shulkerStash[i].ex.clear();
+    }
+}
+
 struct ShulkerBoxTile : ChestTile {
     ShulkerBoxTile(unsigned char i) : ChestTile(i) { material = &Material::stone; }
     void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
         *tint = 0xFFFFFFFFu; setTex(TEX_shulkerBox, col, row);
     }
     unsigned short getDescriptionId(int) const { return IDS_TILE_SHULKER_BOX; }
+
+    void onPlace(World* w, int x, int y, int z) {
+        ChestTile::onPlace(w, x, y, z);
+        shulkerStashClear(x, y, z);
+    }
+
+    void onRemove(World* w, int x, int y, int z) {
+        TileEntity* te = g_level.getTileEntity(x, y, z);
+        if (te && te->type == TE_CHEST) {
+            ChestTileEntity* ce = (ChestTileEntity*)te;
+            ItemExtra ex;
+            if (shulkerSaveContents(ce, &ex)) {
+                for (int i = 0; i < ChestTileEntity::CONTAINER_SIZE; i++) ce->container.clearSlot(i);
+                shulkerStashPut(x, y, z, ex);
+            }
+        }
+        ChestTile::onRemove(w, x, y, z);
+    }
+
+    void spawnResources(World* w, int x, int y, int z, int data, Random& rng, float odds, int playerBonusLevel) {
+        ItemExtra ex;
+        bool have = shulkerStashTake(x, y, z, &ex);
+        if (!have) {
+            TileEntity* te = g_level.getTileEntity(x, y, z);
+            if (te && te->type == TE_CHEST) {
+                ChestTileEntity* ce = (ChestTileEntity*)te;
+                have = shulkerSaveContents(ce, &ex);
+                if (have) {
+                    for (int i = 0; i < ChestTileEntity::CONTAINER_SIZE; i++) ce->container.clearSlot(i);
+                }
+            }
+        }
+        if (have) {
+            ItemInstance drop((short)id, 1, (short)data);
+            drop.extra = ex;
+            Tile::popResource(x, y, z, drop);
+            return;
+        }
+        Tile::spawnResources(w, x, y, z, data, rng, odds, playerBonusLevel);
+    }
+
+    void setPlacedBy(World* w, int x, int y, int z, Player* p) {
+        ChestTile::setPlacedBy(w, x, y, z, p);
+        if (!p) return;
+        ItemInstance* held = p->inventory->getSelected();
+        if (!held || held->id != (short)id || held->extra.size() <= 0) return;
+        TileEntity* te = g_level.getTileEntity(x, y, z);
+        if (!te || te->type != TE_CHEST) return;
+        ChestTileEntity* ce = (ChestTileEntity*)te;
+        MemReader r(held->extra.data(), held->extra.size());
+        CompoundTag root;
+        root.load(&r);
+        if (r.failed() || !root.contains("Items", Tag::TAG_List)) return;
+        const ListTag* list = (const ListTag*)root.get("Items");
+        for (int i = 0; i < list->size(); i++) {
+            const Tag* t = list->get(i);
+            if (!t || t->getId() != Tag::TAG_Compound) continue;
+            const CompoundTag* s = (const CompoundTag*)t;
+            const int slot = s->getByte("Slot");
+            if (slot < 0 || slot >= ChestTileEntity::CONTAINER_SIZE) continue;
+            ItemInstance it;
+            it.load(s);
+            if (!it.isNull()) ce->container.setItem(slot, &it);
+        }
+    }
 };
 
 struct EndRodTile : Tile { EndRodTile(unsigned char i) : Tile(i, Material::stone) {
@@ -2417,11 +2545,11 @@ struct ChorusPlantTile : Tile { ChorusPlantTile(unsigned char i) : Tile(i, Mater
     Drop getResource(int) { return { (short)id, 1, 0 }; }
     void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
         *tint = 0xFFFFFFFFu; setTex(TEX_chorusplant, col, row); } };
-struct ChorusFlowerTile : Tile { ChorusFlowerTile(unsigned char i) : Tile(i, Material::replaceablePlant, false) {
-        shape = SHAPE_CROSS; cube = false; solidPhys = false; }
+struct ChorusFlowerTile : Tile { ChorusFlowerTile(unsigned char i) : Tile(i, Material::wood) {
+        setTextureName(TEX_chorusplant); }
     Drop getResource(int) { return { (short)id, 1, 0 }; }
-    void getTexture(unsigned char, int, int* col, int* row, unsigned int* tint) {
-        *tint = 0xFFE0B0FFu; setTex(TEX_chorusplant, col, row); } };
+    void getTexture(unsigned char, int f, int* col, int* row, unsigned int* tint) {
+        *tint = 0xFFFFFFFFu; setTex(f == F_TOP ? TEX_chorusflower : TEX_chorusplant, col, row); } };
 
 static Tile* reg(Tile* t) { delete Tile::tiles[t->id]; Tile::tiles[t->id] = t; return t; }
 

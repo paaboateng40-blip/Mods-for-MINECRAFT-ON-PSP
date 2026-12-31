@@ -35,6 +35,7 @@ private:
     void configure(int type);
     void splashPotion(Entity* hitEntity);
     void onHit();
+    void windBurst(Entity* direct);
 };
 
 #endif

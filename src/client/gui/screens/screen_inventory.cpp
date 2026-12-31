@@ -16,6 +16,7 @@
 #include "gpu/gui_atlas.h"
 #include "platform/audio/sound.h"
 #include "world/inventory/inventory.h"
+#include "world/inventory/container_click.h"
 #include "world/item/armor_item.h"
 #include "world/item/crafting/recipe.h"
 #include "world/level/level.h"
@@ -31,7 +32,11 @@ extern Level g_level;
 extern float g_timerAlpha;
 
 static const float K = LCE_K;
-enum { G_ARMOR, G_INV, G_USE };
+enum { G_ARMOR, G_OFFHAND, G_INV, G_USE };
+UI_DIM(CHAR_X, UI_BIG ? 60.0f : 91.0f);
+UI_DIM(CHAR_Y, UI_BIG ? 8.0f : 15.0f);
+UI_DIM(CHAR_W, UI_BIG ? 56.0f : 66.0f);
+UI_DIM(CHAR_H, UI_BIG ? 72.0f : 88.0f);
 #if defined(PLATFORM_3DS)
 static const LceGrid kGrids[] = {
     { INV_ARMOR_START, 4, 1, 93.0f, 52.0f, CTR_CELL, false },
@@ -41,20 +46,17 @@ static const LceGrid kGrids[] = {
 #else
 static const LceGrid kGrids[] = {
     { INV_ARMOR_START, 1, 4, 63.0f,  15.0f, 22.0f, false },
+    { INV_OFFHAND,     1, 1,  63.0f + CHAR_W + 6.0f, 15.0f, 22.0f, false },
 
     { INV_SLOT_START,  9, 3, 11.0f, 135.0f, 22.0f, false },
     { INV_USE_START,   9, 1, 11.0f, 212.0f, 22.0f, false },
 };
 LARGE_GRIDS(kGridsLarge,
     { INV_ARMOR_START, 1, 4, 34.0f, 8.0f, 18.0f, false },
+    { INV_OFFHAND,     1, 1,  34.0f + CHAR_W + 6.0f, 8.0f, 18.0f, false },
     { INV_SLOT_START, 9, 3, 7.0f, 96.0f, 18.0f, false },
     { INV_USE_START, 9, 1, 7.0f, 154.0f, 18.0f, false });
 #endif
-UI_DIM(CHAR_X, UI_BIG ? 60.0f : 91.0f);
-UI_DIM(CHAR_Y, UI_BIG ? 8.0f : 15.0f);
-UI_DIM(CHAR_W, UI_BIG ? 56.0f : 66.0f);
-UI_DIM(CHAR_H, UI_BIG ? 72.0f : 88.0f);
-
 UI_DIM(DOLL_SS, UI_BIG ? 28.0f : 34.0f);
 static const float DOLL_FEET = 3.5f * 2.0f * K;
 static const float LOOK_DIST = 40.0f * K;
@@ -71,8 +73,8 @@ struct LceInventoryScreen : LceContainerScreen {
 
     int sectionInDirection(int g, Tap dir, int* tx, int* ty) {
         int ng = g;
-        if (dir == TAP_DOWN) ng = g == G_ARMOR ? G_INV : g == G_INV ? G_USE : G_ARMOR;
-        if (dir == TAP_UP)   ng = g == G_ARMOR ? G_USE : g == G_INV ? G_ARMOR : G_INV;
+        if (dir == TAP_DOWN) ng = g == G_ARMOR ? G_OFFHAND : g == G_OFFHAND ? G_INV : g == G_INV ? G_USE : G_ARMOR;
+        if (dir == TAP_UP)   ng = g == G_ARMOR ? G_USE : g == G_INV ? G_OFFHAND : g == G_OFFHAND ? G_ARMOR : G_INV;
         updateSlotPosition(g, ng, dir, tx, ty, 0);
         return ng;
     }
@@ -83,9 +85,14 @@ struct LceInventoryScreen : LceContainerScreen {
             menu.slots[i] = it ? *it : ItemInstance();
             if (menu.slots[i].isNull()) menu.slots[i].setNull();
         }
+        menu.slots[INV_OFFHAND] = g_level.player->offhand.isNull() ? ItemInstance() : g_level.player->offhand;
     }
     void writeOwn(int i) {
         const ItemInstance& now = menu.slots[i];
+        if (i == INV_OFFHAND) {
+            g_level.player->offhand = now.isNull() ? ItemInstance() : now;
+            return;
+        }
         g_level.player->setArmor(i, now.isNull() ? nullptr : &now);
     }
 
@@ -129,6 +136,7 @@ struct LceInventoryScreen : LceContainerScreen {
                                    xd, yd, LOOK_DIST, g_timerAlpha);
         g_renderer.StateSetDepthTestEnable(false);
         drawGridLabel(s, G_INV, "Inventory");
+        drawGridLabel(s, G_OFFHAND, "Offhand");
         drawEffects(s);
     }
 #endif

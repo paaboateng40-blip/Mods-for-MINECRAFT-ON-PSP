@@ -88,6 +88,8 @@ namespace EntityTypes {
               IdShulkerBullet = 92,
               IdAreaEffectCloud = 93;
 
+    const int IdWindCharge = 95;
+
     const int IdFishingHook = 77;
 }
 

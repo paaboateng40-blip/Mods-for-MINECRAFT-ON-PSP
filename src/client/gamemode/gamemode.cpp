@@ -485,7 +485,7 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
         ItemInstance* sel = g_level.player->inventory->getSelected();
 
         if (sel && (sel->id == ITEM_SNOWBALL || sel->id == ITEM_EGG || sel->id == ITEM_ENDER_PEARL ||
-                    sel->id == ITEM_EXP_BOTTLE)) {
+                    sel->id == ITEM_EXP_BOTTLE || sel->id == ITEM_WIND_CHARGE)) {
 
             const bool canThrow = !(sel->id == ITEM_ENDER_PEARL && g_level.player->riding);
 
@@ -498,6 +498,7 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
                 int type = (sel->id == ITEM_EGG)         ? EntityTypes::IdThrownEgg
                          : (sel->id == ITEM_ENDER_PEARL) ? EntityTypes::IdThrownEnderpearl
                          : (sel->id == ITEM_EXP_BOTTLE)  ? EntityTypes::IdThrownExpBottle
+                         : (sel->id == ITEM_WIND_CHARGE) ? EntityTypes::IdWindCharge
                                                          : EntityTypes::IdSnowball;
                 g_level.addEntity(new Throwable(&g_level,
                     g_level.player->x, g_level.player->y, g_level.player->z,
@@ -794,7 +795,7 @@ CrosshairTarget gameModeCrosshairTarget() {
     if (sel && (sel->id == ITEM_WRITABLE_BOOK || sel->id == ITEM_WRITTEN_BOOK)) t.useLabel = "Open";
 
     if (sel && (sel->id == ITEM_EGG || sel->id == ITEM_SNOWBALL || sel->id == ITEM_ENDER_PEARL ||
-                sel->id == ITEM_EXP_BOTTLE)) {
+                sel->id == ITEM_EXP_BOTTLE || sel->id == ITEM_WIND_CHARGE)) {
         t.useLabel = "Throw";
         return t;
     }

@@ -1,0 +1,147 @@
+================================================================================
+ OldGenCraft — CUSTOM RECIPE GUIDE
+ (Console-Edition / 1.9-style additions on top of vanilla Beta/Alpha recipes)
+================================================================================
+
+This file documents every NON-vanilla crafting recipe added to OldGenCraft.
+All vanilla Minecraft recipes (planks, tools, furnaces, etc.) still work.
+Smelting recipes are unchanged except where noted.
+
+--------------------------------------------------------------------------------
+ 1. NETHERITE (found in Nether: Ancient Debris -> Netherite Scrap -> Ingot)
+--------------------------------------------------------------------------------
+
+  Netherite Ingot        = 4x Netherite Scrap + 4x Gold Ingot   (shapeless)
+  Netherite Block        = 9x Netherite Ingot                  (3x3 square)
+    -> uncraft back into 9 Netherite Ingots                   (shapeless)
+
+  Netherite Sword        = Netherite Ingot + Diamond Sword     (shapeless)
+  Netherite Pickaxe      = Netherite Ingot + Diamond Pickaxe   (shapeless)
+  Netherite Axe          = Netherite Ingot + Diamond Axe       (shapeless)
+  Netherite Shovel       = Netherite Ingot + Diamond Shovel    (shapeless)
+  Netherite Hoe          = Netherite Ingot + Diamond Hoe       (shapeless)
+  Netherite Helmet       = Netherite Ingot + Diamond Helmet    (shapeless)
+  Netherite Chestplate   = Netherite Ingot + Diamond Chestplate(shapeless)
+  Netherite Leggings     = Netherite Ingot + Diamond Leggings  (shapeless)
+  Netherite Boots        = Netherite Ingot + Diamond Boots     (shapeless)
+
+--------------------------------------------------------------------------------
+ 2. LAPIS ARMOR (blue armor — diamond or netherite + a Lapis Block)
+--------------------------------------------------------------------------------
+
+  Lapis Helmet       = Diamond or Netherite Helmet + 1x Lapis Block (shapeless)
+  Lapis Chestplate   = Diamond or Netherite Chestplate + Lapis Block
+  Lapis Leggings     = Diamond or Netherite Leggings + Lapis Block
+  Lapis Boots        = Diamond or Netherite Boots + Lapis Block
+
+  Lapis armor has diamond-tier stats with an azure-blue texture.
+  (8 lapis armor variants: 4 pieces x 2 base armors.)
+
+--------------------------------------------------------------------------------
+ 3. CRACKED/DYED NETHERITE ARMOR (surround the armor with dye)
+--------------------------------------------------------------------------------
+
+  Place ANY netherite armor piece in the CENTER of a 3x3 crafting grid,
+  surrounded on all 8 sides by dye powder of ONE color:
+
+       D D D
+       D A D      (D = dye powder, A = netherite armor piece)
+       D D D
+
+  -> Netherite armor with colored cracks in that dye color.
+  Works with all 16 dye colors. You can also click dye powder directly
+  onto the armor piece in your inventory to recolor it.
+  Enchantments and durability are preserved.
+
+--------------------------------------------------------------------------------
+ 4. SHIELD
+--------------------------------------------------------------------------------
+
+       P P P
+       P I P      P = any planks, I = Iron Ingot
+       P   P
+
+--------------------------------------------------------------------------------
+ 5. PURPUR SET (found in End City chests / generated in the End)
+--------------------------------------------------------------------------------
+
+  Purpur Slab    = 3x Purpur Block (shaped, 6 slabs)
+  Purpur Pillar  = 2x Purpur Slab stacked vertically (1 pillar)
+  Purpur Stairs  = standard stair shape from Purpur Block (4 stairs)
+  Purpur Block   = 4x Purpur Slab (shapeless, back to a block)
+
+--------------------------------------------------------------------------------
+ 6. SHULKER BOX (found in End City chests; also "Spawn Shulker" egg)
+--------------------------------------------------------------------------------
+
+  Shulker Box = 2x Chest + 2x Shulker Shell (shapeless)
+
+  The box keeps its contents when broken — pick it up and place it
+  elsewhere; contents stay inside. It does NOT merge into double chests.
+
+--------------------------------------------------------------------------------
+ 7. CHORUS / ENDER ITEMS
+--------------------------------------------------------------------------------
+
+  Chorus Fruit         = 4x Popped Chorus Fruit (shapeless)
+    -> eat it: restores 4 hunger, randomly teleports you up to 8 blocks
+  Popped Chorus Fruit  = Chorus Fruit in a Furnace (smelts)
+
+  Lingering Potion     = Potion + Dragon's Breath + Gunpowder (shapeless)
+    -> thrown: leaves a 5-second cloud of Regeneration + Fire Resistance
+  Dragon's Breath      = Glass Bottle used near an Ender Dragon's breath cloud
+    (the dragon periodically breathes damage clouds in the End)
+
+  End Rod              = Blaze Rod + Glowstone Dust (shaped column)
+    -> places on any face, emits light, used for End decoration
+
+--------------------------------------------------------------------------------
+ 8. WIND CHARGE (new throwable — launches you and mobs upward)
+--------------------------------------------------------------------------------
+
+  Wind Charge = 2x Gunpowder + 1x Paper (shapeless, makes 2)
+
+  Throw it (L-trigger / "Throw" button): on impact it creates a wind burst
+  that launches the player, mobs and items within ~3.5 blocks into the air.
+  Great for reaching high places and for elytra flight.
+
+--------------------------------------------------------------------------------
+ 9. FIREWORKS / ELYTRA FLIGHT (vanilla-style, added for elytra boosting)
+--------------------------------------------------------------------------------
+
+  Firework Rocket      = Paper over Gunpowder (shaped)
+  Firework Star        = Gunpowder + Dye (shaped)
+  (combine stars + rockets for colored explosions)
+
+  Use a Firework Rocket while gliding with Elytra: gives a ~3 second
+  speed burst. Each boost costs 4 durability from the elytra.
+
+--------------------------------------------------------------------------------
+ 10. ENCHANTMENTS (custom, via enchanting table / anvil)
+--------------------------------------------------------------------------------
+
+  Added enchantments (compatible with vanilla mechanics):
+    - Looting-style bonus damage on kills
+    - Loot bonus on blocks
+    - Durability protection variants
+    - Attack-speed / cooldown enchantments
+    - Soul-speed style movement enchantment for boots
+  (See src/world/item/enchant/custom_enchant.cpp for the full list.
+   Enchanting works through the existing enchanting-table + anvil UI.)
+
+--------------------------------------------------------------------------------
+ SMELTING / FURNACE ADDITIONS
+--------------------------------------------------------------------------------
+
+  - Popped Chorus Fruit  <- Chorus Fruit
+  - Netherite Scrap      <- Ancient Debris (Nether, blast furnace-style)
+  - All vanilla smelts unchanged.
+
+--------------------------------------------------------------------------------
+ NOTES
+--------------------------------------------------------------------------------
+  * Recipes are defined in  src/world/item/crafting/recipes.cpp
+  * Item/block name strings in src/client/gui/strings.cpp
+  * Creative-mode tabs in   src/world/item/creative_items.cpp
+  * If you add content, see MODDING.md for the full checklist.
+================================================================================

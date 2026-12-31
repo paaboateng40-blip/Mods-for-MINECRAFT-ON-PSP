@@ -35,6 +35,7 @@ const ArmorItem::ArmorMaterial ArmorItem::IRON   (15, 2, 6, 5, 2, 9);
 const ArmorItem::ArmorMaterial ArmorItem::GOLD   (7,  2, 5, 3, 1, 25);
 const ArmorItem::ArmorMaterial ArmorItem::DIAMOND(33, 3, 8, 6, 3, 10);
 const ArmorItem::ArmorMaterial ArmorItem::NETHERITE(37, 3, 8, 6, 3, 15);
+const ArmorItem::ArmorMaterial ArmorItem::LAPIS   (30, 3, 8, 6, 3, 12);
 
 int ArmorItem::ArmorMaterial::getTierItemId() const {
     if (this == &CLOTH)   return ITEM_LEATHER;
@@ -43,6 +44,7 @@ int ArmorItem::ArmorMaterial::getTierItemId() const {
     if (this == &IRON)    return ITEM_IRON_INGOT;
     if (this == &DIAMOND) return ITEM_DIAMOND;
     if (this == &NETHERITE) return ITEM_NETHERITE_INGOT;
+    if (this == &LAPIS)     return BLOCK_LAPIS_BLOCK;
     return -1;
 }
 
@@ -93,13 +95,13 @@ ItemInstance ArmorItem::assembleDyedArmor(const ItemInstance& dye, const ItemIns
         const ItemInstance& item = *slots[slot];
         if (item.isNull()) continue;
         ArmorItem* a = asArmor(item);
-        if (a) {
+        if (a && (a->isCloth() || a->getMaterial() == &NETHERITE)) {
             armor = a;
-            if (a->isCloth() && !haveTarget) {
+            if (!haveTarget) {
                 target = item;
                 haveTarget = true;
-                if (hasCustomColor(item)) {
-                    int color = getColor(target);
+                if (item.customColor >= 0) {
+                    int color = item.customColor;
                     float red   = (float)((color >> 16) & 0xFF) / 0xFF;
                     float green = (float)((color >> 8) & 0xFF) / 0xFF;
                     float blue  = (float)(color & 0xFF) / 0xFF;

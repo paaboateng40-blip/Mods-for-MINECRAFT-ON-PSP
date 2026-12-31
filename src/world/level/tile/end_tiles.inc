@@ -43,10 +43,14 @@ struct TheEndPortalTile : EntityTile {
     int getAABB(const World*, int, int, int, BlockAABB*) { return 0; }
     int getResourceCount(int, Random&) { return 0; }
 
-    void entityInside(World*, int, int y, int, Entity* e) {
+    void entityInside(World* w, int x, int y, int z, Entity* e) {
         if (!e || e->riding || e->rider || !e->isPlayer()) return;
 
         if (e->bb.y0 >= y + 12 / 16.0f) return;
+        if (g_dimension == DIM_END && worldData(w, x, y, z) == 1) {
+            playerRequestDimensionChange(DIM_END);
+            return;
+        }
         int px = 0, pz = 0;
         if (g_dimension == DIM_OVERWORLD && !g_level.hasStrongholdEndPortal &&
             structuresStrongholdEndPortal(&px, &pz)) {

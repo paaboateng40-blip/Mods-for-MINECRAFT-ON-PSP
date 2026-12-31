@@ -1,6 +1,7 @@
 #include "client/achievements.h"
 #include "world/level/game_options.h"
 #include "world/level/weather.h"
+#include "nbt/compound_tag.h"
 #include "world/entity/player.h"
 #include "world/level/tile/tile_gui_hooks.h"
 #include "world/food/food_constants.h"
@@ -62,6 +63,25 @@ bool Player::hurt(const DamageSource& source, int dmg) {
     if (dmg == 0) return false;
     Entity* attacker = source.getEntity();
     if (attacker && attacker->isMob()) directAllTameWolvesOnTarget((Mob*)attacker, false);
+
+    // Totem of Undying - cheat death when holding in offhand or main hand
+    if (health - dmg <= 0 && !source.isBypassInvul()) {
+        ItemInstance* totem = 0;
+        if (!offhand.isNull() && offhand.id == ITEM_TOTEM_OF_UNDYING) totem = &offhand;
+        else {
+            ItemInstance* held = inventory->getSelected();
+            if (held && !held->isNull() && held->id == ITEM_TOTEM_OF_UNDYING) totem = held;
+        }
+        if (totem) {
+            totem->hurt(1, this);
+            if (totem->count <= 0) totem->setNull();
+            health = 1;
+            addEffect(MobEffectInstance(MobEffect::REGENERATION, 900, 2));
+            particlesCrit(x, y + getHeadHeight(), z, 0, 0.1f, 0);
+            return false;
+        }
+    }
+
     return Mob::hurt(source, dmg);
 }
 
@@ -197,7 +217,19 @@ void Player::drop(ItemInstance* item, bool randomly) {
     level->addEntity(thrown);
 }
 
-void Player::addAdditonalSaveData(CompoundTag* ) {}
+void Player::addAdditonalSaveData(CompoundTag* tag) {
+    if (!offhand.isNull()) {
+        CompoundTag* off = new CompoundTag();
+        offhand.save(off);
+        tag->put("Offhand", off);
+    }
+}
+
+void Player::readAdditionalSaveData(CompoundTag* tag) {
+    if (CompoundTag* off = tag->getCompound("Offhand")) {
+        offhand = ItemInstance::fromTag(off);
+    }
+}
 
 unsigned int Player::getPlayerGamePrivilege(unsigned int privs, int privilege) {
     if (privilege == ePlayerGamePrivilege_All) return privs;
@@ -270,8 +302,6 @@ bool Player::hasInvisiblePrivilege() const {
 bool Player::hasInvulnerablePrivilege() const {
     return gameOption(HOST_PRIVILEGES) && getPlayerGamePrivilege(ePlayerGamePrivilege_Invulnerable) != 0;
 }
-void Player::readAdditionalSaveData(CompoundTag* ) {}
-
 void Player::jumpFromGround() {
     Mob::jumpFromGround();
     if (isSprinting()) {

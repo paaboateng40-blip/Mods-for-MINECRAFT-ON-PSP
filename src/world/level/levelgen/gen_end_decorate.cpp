@@ -18,6 +18,7 @@
 #include <new>
 
 static gen::EndLevelSource* g_end = 0;
+extern bool g_endPortalAllowAnywhere;
 
 static int s_highestY = -1000;
 
@@ -219,6 +220,54 @@ static void endCityPlace(World* w, gen::Random& random, int xo, int zo) {
     (void)random;
 }
 
+static const int END_PORTAL_ROOM_ODDS = 35;
+static const int END_PORTAL_ROOM_MIN_DIST_SQ = 400 * 400;
+
+static void endPortalRoomPlace(World* w, gen::Random& random, int xo, int zo) {
+    const int cx = xo + 8, cz = zo + 8;
+    const int y = gen::genTopSolidBlock(w, cx, cz);
+    if (y + 5 >= WORLD_H) return;
+
+    const int x0 = xo + 5, x1 = xo + 10;
+    const int z0 = zo + 5, z1 = zo + 10;
+
+    for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++)
+            gen::genSet(w, x, y, z, BLOCK_BEDROCK);
+
+    for (int yy = y + 1; yy <= y + 3; yy++)
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                const bool edge = (x == x0 || x == x1 || z == z0 || z == z1);
+                if (!edge) continue;
+                const bool door = (x == cx && z == z0) && yy <= y + 2;
+                if (door) continue;
+                gen::genSet(w, x, yy, z, BLOCK_BEDROCK);
+            }
+
+    for (int x = x0 + 1; x <= x1 - 1; x++)
+        for (int z = z0 + 1; z <= z1 - 1; z++)
+            for (int yy = y + 1; yy <= y + 3; yy++)
+                gen::genSet(w, x, yy, z, BLOCK_AIR);
+
+    g_endPortalAllowAnywhere = true;
+    for (int x = cx - 1; x <= cx + 1; x++)
+        for (int z = cz - 1; z <= cz + 1; z++)
+            gen::genSet(w, x, y + 1, z, BLOCK_END_PORTAL, 1);
+    g_endPortalAllowAnywhere = false;
+
+    const int chestX = x0 + 1, chestZ = z0 + 1;
+    gen::genSet(w, chestX, y + 1, chestZ, BLOCK_CHEST);
+    ChestTileEntity* chest = new (std::nothrow) ChestTileEntity();
+    if (chest) {
+        g_level.setTileEntity(chestX, y + 1, chestZ, chest);
+        ItemInstance shells(ITEM_SHULKER_SHELL, 2, 0);
+        chest->container.setItem(0, &shells);
+        chest->isBonusChest = true;
+    }
+    (void)random;
+}
+
 static void endShipPlace(World* w, gen::Random& random, int xo, int zo) {
     const int cx = xo + 8, cz = zo + 8;
     const int topY = gen::genTopSolidBlock(w, cx, cz);
@@ -313,20 +362,23 @@ bool endPostProcessPhase(World* w, int xt, int zt, int phase) {
     if (xo * xo + zo * zo > END_CITY_MIN_DIST_SQ && random.nextInt(END_CITY_ODDS) == 0)
         endCityPlace(w, random, xo, zo);
 
+    if (xo * xo + zo * zo > END_PORTAL_ROOM_MIN_DIST_SQ && random.nextInt(END_PORTAL_ROOM_ODDS) == 0)
+        endPortalRoomPlace(w, random, xo, zo);
+
     // chorus clusters: small plants on end stone
     for (int i = 0; i < 2 && random.nextInt(3) == 0; i++) {
         const int bx = xo * 16 + 2 + random.nextInt(12);
         const int bz = zo * 16 + 2 + random.nextInt(12);
         int cy = -1;
-        for (int y = 100; y > 40; y--) {
-            if (g_level.getTile(bx, y, bz) == BLOCK_END_STONE && g_level.getTile(bx, y + 1, bz) == 0
-                && g_level.getTile(bx, y + 2, bz) == 0) { cy = y + 1; break; }
+        for (int yy = 100; yy > 40; yy--) {
+            if (gen::genTile(w, bx, yy, bz) == BLOCK_END_STONE && gen::genTile(w, bx, yy + 1, bz) == BLOCK_AIR
+                && gen::genTile(w, bx, yy + 2, bz) == BLOCK_AIR) { cy = yy + 1; break; }
         }
         if (cy > 0) {
             const int h = 3 + random.nextInt(3);
             for (int j = 0; j < h; j++) {
                 const unsigned char id = (j == h - 1) ? (unsigned char)BLOCK_CHORUS_FLOWER : (unsigned char)BLOCK_CHORUS_PLANT;
-                g_level.setTile(bx, cy + j, bz, id);
+                gen::genSet(w, bx, cy + j, bz, id);
             }
         }
     }

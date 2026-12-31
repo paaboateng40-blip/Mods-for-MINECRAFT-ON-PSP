@@ -48,6 +48,7 @@ enum {
     INV_ARMOR_START = 0,  INV_ARMOR_END = 4,
     INV_SLOT_START  = 4,  INV_SLOT_END  = 31,
     INV_USE_START   = 31, INV_USE_END   = 40,
+    INV_OFFHAND     = 40,
 };
 void inventoryMenuInit(ContainerMenu& m);
 bool inventoryQuickMoveStack(ContainerMenu& m, int slot);

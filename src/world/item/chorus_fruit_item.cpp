@@ -7,6 +7,8 @@
 
 void ChorusFruitItem::useTimeDepleted(ItemInstance* item, Player* player) {
     FoodItem::useTimeDepleted(item, player);
+    float bx = player->x, by = player->y, bz = player->z;
+    bool found = false;
     for (int attempt = 0; attempt < 16; attempt++) {
         const float tx = player->x + (Entity::sharedRandom.nextFloat() - 0.5f) * 16.0f;
         const float tz = player->z + (Entity::sharedRandom.nextFloat() - 0.5f) * 16.0f;
@@ -16,9 +18,18 @@ void ChorusFruitItem::useTimeDepleted(ItemInstance* item, Player* player) {
         if (player->level->getTile(xt, yt, zt) != 0) continue;
         if (player->level->getTile(xt, yt + 1, zt) != 0) continue;
         if (materialOf((unsigned char)player->level->getTile(xt, yt - 1, zt)).blocksMotion()) {
-            player->x = tx; player->y = ty; player->z = tz;
-            player->xd = player->yd = player->zd = 0.0f;
-            return;
+            bx = tx; by = ty; bz = tz; found = true; break;
         }
     }
+    if (!found) {
+        bx = player->x + (Entity::sharedRandom.nextFloat() - 0.5f) * 16.0f;
+        bz = player->z + (Entity::sharedRandom.nextFloat() - 0.5f) * 16.0f;
+        by = player->y + (Entity::sharedRandom.nextInt(16) - 8);
+    }
+    player->setPos(bx, by, bz);
+    player->xo = player->xOld = player->x;
+    player->yo = player->yOld = player->y;
+    player->zo = player->zOld = player->z;
+    player->xd = player->yd = player->zd = 0.0f;
+    player->fallDistance = 0;
 }

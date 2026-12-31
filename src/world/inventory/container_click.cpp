@@ -83,7 +83,8 @@ bool ContainerMenu::mayCombine(int s, const ItemInstance& second) const {
     Item* it = first.getItem();
     if (!it) return false;
     if (ArmorItem* armor = ArmorItem::asArmor(first))
-        return armor->isCloth() && second.id == ITEM_DYE_POWDER;
+        return (armor->isCloth() || armor->getMaterial() == &ArmorItem::NETHERITE) &&
+               second.id == ITEM_DYE_POWDER;
     if (first.id == second.id && first.count == 1 && second.count == 1 && it->canBeDepleted() &&
         (first.isDamaged() || second.isDamaged()))
         return !first.isEnchanted() && !second.isEnchanted();
@@ -135,6 +136,7 @@ void inventoryMenuInit(ContainerMenu& m) {
     m.count = 0;
     for (int i = 0; i < 4; ++i) m.addSlot((signed char)i);
     for (int i = 0; i < 36; ++i) m.addSlot();
+    m.addSlot(); // offhand slot
     m.carried.setNull();
     m.quickMoveStack = inventoryQuickMoveStack;
     m.combines = true;
@@ -145,7 +147,9 @@ bool inventoryQuickMoveStack(ContainerMenu& m, int s) {
     if (stack.isNull()) return false;
     const int before = stack.count;
     bool ok;
-    if (s >= INV_SLOT_START) {
+    if (s == INV_OFFHAND) {
+        ok = m.moveItemStackTo(stack, INV_SLOT_START, INV_USE_END, false);
+    } else if (s >= INV_SLOT_START) {
         Item* it = stack.getItem();
         int armor = (it && it->isArmor()) ? ((ArmorItem*)it)->getSlot() : -1;
         if (armor >= 0 && m.slots[INV_ARMOR_START + armor].isNull())

@@ -201,19 +201,49 @@ static void buildArmor() {
     g_armorBuilt = true;
 }
 
-static Texture g_armorTex[7][2];
-static bool    g_armorTried[7][2];
-static bool    g_armorOK[7][2];
+static Texture g_armorTex[8][2];
+static bool    g_armorTried[8][2];
+static bool    g_armorOK[8][2];
 static Texture* armorTexture(int mat, int file) {
-    if (mat < 0 || mat > 6 || file < 0 || file > 1) return 0;
+    if (mat < 0 || mat > 7 || file < 0 || file > 1) return 0;
     if (!g_armorTried[mat][file]) {
-        static const char* nm[7] = { "cloth", "chain", "iron", "diamond", "gold", "cloth", "netherite" };
+        static const char* nm[8] = { "cloth", "chain", "iron", "diamond", "gold", "cloth", "netherite", "lapis" };
         char path[80];
         snprintf(path, sizeof path, "data/images/armor/%s_%d%s.png", nm[mat], file + 1, mat == 5 ? "_b" : "");
         g_armorOK[mat][file] = textureLoad16(path, &g_armorTex[mat][file], TEX_FMT_5551);
         g_armorTried[mat][file] = true;
     }
     return g_armorOK[mat][file] ? &g_armorTex[mat][file] : 0;
+}
+
+static Texture g_armorDyeTex[16][2];
+static bool    g_armorDyeTried[16][2];
+static bool    g_armorDyeOK[16][2];
+static Texture* armorDyeTexture(int ci, int file) {
+    if (ci < 0 || ci > 15 || file < 0 || file > 1) return 0;
+    if (!g_armorDyeTried[ci][file]) {
+        char path[80];
+        snprintf(path, sizeof path, "data/images/armor/netherite_d%d_%d.png", ci, file + 1);
+        g_armorDyeOK[ci][file] = textureLoad16(path, &g_armorDyeTex[ci][file], TEX_FMT_5551);
+        g_armorDyeTried[ci][file] = true;
+    }
+    return g_armorDyeOK[ci][file] ? &g_armorDyeTex[ci][file] : 0;
+}
+
+static int nearestDyeColor(int rgb) {
+    static const int pal[16][3] = {
+        {255,255,255},{217,128,51},{179,77,217},{102,153,217},
+        {230,230,51},{128,204,26},{242,128,166},{77,77,77},
+        {153,153,153},{77,128,166},{128,64,179},{51,77,179},
+        {102,77,51},{102,128,51},{153,51,51},{26,26,26} };
+    int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+    int best = 0, bd = 0x7FFFFFFF;
+    for (int i = 0; i < 16; i++) {
+        int dr = r - pal[i][0], dg = g - pal[i][1], db = b - pal[i][2];
+        int d = dr * dr + dg * dg + db * db;
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
 }
 
 static float s_renderA = 0.0f;
@@ -275,7 +305,12 @@ static void drawArmorPieces(ItemInstance* const worn[4], const float* const pose
         int mat = (ai.id - 298) / 4;
         ArmorItem* armorIt = (ArmorItem*)it;
         if (armorIt->getMaterial() == &ArmorItem::NETHERITE) mat = 6;
+        if (armorIt->getMaterial() == &ArmorItem::LAPIS)     mat = 7;
         Texture* tex = armorTexture(mat, ly.file);
+        if (mat == 6 && ai.customColor >= 0) {
+            Texture* dt = armorDyeTexture(nearestDyeColor(ai.customColor), ly.file);
+            if (dt) tex = dt;
+        }
         if (!tex) continue;
 
         const int leather = ArmorItem::getColor(ai);

@@ -781,4 +781,42 @@ Recipes::Recipes() {
     addShapelessRecipe(ItemInstance(ITEM_CHORUS_FRUIT, 4, 0),
         { ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0), ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0),
           ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0), ItemInstance(ITEM_POPPED_CHORUS_FRUIT, 1, 0) });
+
+    {
+        static const short kLapisArmor[4] = { ITEM_LAPIS_HELMET, ITEM_LAPIS_CHESTPLATE,
+                                              ITEM_LAPIS_LEGGINGS, ITEM_LAPIS_BOOTS };
+        static const short kDiamondArmor[4] = { ITEM_HELMET_DIAMOND, ITEM_CHESTPLATE_DIAMOND,
+                                                ITEM_LEGGINGS_DIAMOND, ITEM_BOOTS_DIAMOND };
+        static const short kNetheriteArmor[4] = { ITEM_HELMET_NETHERITE, ITEM_CHESTPLATE_NETHERITE,
+                                                  ITEM_LEGGINGS_NETHERITE, ITEM_BOOTS_NETHERITE };
+        for (int a = 0; a < 4; a++) {
+            addShapelessRecipe(ItemInstance(kLapisArmor[a], 1, 0),
+                { ItemInstance(kDiamondArmor[a], 1, 0), ItemInstance(BLOCK_LAPIS_BLOCK, 1, 0) });
+            addShapelessRecipe(ItemInstance(kLapisArmor[a], 1, 0),
+                { ItemInstance(kNetheriteArmor[a], 1, 0), ItemInstance(BLOCK_LAPIS_BLOCK, 1, 0) });
+        }
+    }
+
+    addShapelessRecipe(ItemInstance(ITEM_WIND_CHARGE, 2, 0),
+        { ItemInstance(ITEM_GUNPOWDER, 1, 0), ItemInstance(ITEM_GUNPOWDER, 1, 0),
+          ItemInstance(ITEM_PAPER, 1, 0) });
+
+    {
+        static const int kDyeRgb[16][3] = {
+            {255,255,255},{217,128,51},{179,77,217},{102,153,217},
+            {230,230,51},{128,204,26},{242,128,166},{77,77,77},
+            {153,153,153},{77,128,166},{128,64,179},{51,77,179},
+            {102,77,51},{102,128,51},{153,51,51},{26,26,26} };
+        static const short kArmor[4] = { ITEM_HELMET_NETHERITE, ITEM_CHESTPLATE_NETHERITE,
+                                         ITEM_LEGGINGS_NETHERITE, ITEM_BOOTS_NETHERITE };
+        for (int a = 0; a < 4; a++)
+            for (int c = 0; c < 16; c++) {
+                ItemInstance res(kArmor[a], 1, 0);
+                res.customColor = (kDyeRgb[c][0] << 16) | (kDyeRgb[c][1] << 8) | kDyeRgb[c][2];
+                const short dyeData = (short)(~c & 0xf);
+                addShapedRecipe(res, "DDD", "DAD", "DDD",
+                    { { 'D', ItemInstance(ITEM_DYE_POWDER, 1, dyeData) },
+                      { 'A', ItemInstance(kArmor[a], 1, 0) } });
+            }
+    }
 }

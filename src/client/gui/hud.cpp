@@ -358,6 +358,13 @@ bool itemLayers(short id, short data, ItemLayers* out, int color) {
         out->abgr[1] = ov >= 0 ? 0xFFFFFFFFu : out->abgr[0];
         return true;
     }
+    if (id >= ITEM_HELMET_NETHERITE && id <= ITEM_BOOTS_NETHERITE && color >= 0) {
+        out->icon[0] = itemFlatIcon(id, data);
+        out->abgr[0] = 0xFFFFFFFFu;
+        out->icon[1] = 432;
+        out->abgr[1] = eggAbgr((unsigned int)color);
+        return true;
+    }
     return false;
 }
 
@@ -516,6 +523,7 @@ const char* getBlockName(short id, short data) {
                     case 45: return "Spawn Witch";
                     case 48: return "Spawn Wither Skeleton";
                     case EntityTypes::IdSkyPhantom: return "Spawn Sky Phantom";
+                    case EntityTypes::IdShulker: return "Spawn Shulker";
                     default: return "Spawn Egg";
                 }
 

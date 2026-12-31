@@ -1103,9 +1103,21 @@ static const char* const kStrings[IDS_COUNT] = {
     "Popped Chorus Fruit",
     "Lingering Potion",
     "Dragon's Breath",
+    "Totem of Undying",
     "End Rod",
     "Chorus Plant",
     "Chorus Flower",
+    "Elytra",
+    "Camera",
+    "Beetroot",
+    "Beetroot Seeds",
+    "Beetroot Soup",
+    "Shulker Bullet",
+    "Lapis Helmet",
+    "Lapis Chestplate",
+    "Lapis Leggings",
+    "Lapis Boots",
+    "Wind Charge",
 };
 
 const char* getString(int id) { return id > 0 && id < IDS_COUNT ? kStrings[id] : 0; }

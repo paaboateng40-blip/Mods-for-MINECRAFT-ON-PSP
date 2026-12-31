@@ -110,6 +110,7 @@ Entity* createEntity(int typeId, Level* level) {
         case EntityTypes::IdThrownEnderpearl: return new Throwable(level, EntityTypes::IdThrownEnderpearl);
         case EntityTypes::IdThrownExpBottle:  return new Throwable(level, EntityTypes::IdThrownExpBottle);
         case EntityTypes::IdThrownPotion:     return new Throwable(level, EntityTypes::IdThrownPotion);
+        case EntityTypes::IdWindCharge:       return new Throwable(level, EntityTypes::IdWindCharge);
     }
     return 0;
 }

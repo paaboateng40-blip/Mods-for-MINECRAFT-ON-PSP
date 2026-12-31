@@ -37,6 +37,8 @@ void Throwable::configure(int t) {
     } else if (t == EntityTypes::IdThrownPotion) {
 
         itemId = ITEM_POTION; entityRendererId = ER_SNOWBALL_RENDERER;
+    } else if (t == EntityTypes::IdWindCharge) {
+        itemId = ITEM_WIND_CHARGE; entityRendererId = ER_SNOWBALL_RENDERER;
     } else {
         itemId = ITEM_SNOWBALL; entityRendererId = ER_SNOWBALL_RENDERER;
     }
@@ -146,7 +148,48 @@ void Throwable::splashPotion(Entity* hitEntity) {
     remove();
 }
 
+void Throwable::windBurst(Entity* direct) {
+    const float R = 3.5f;
+    static EntityList near;
+    level->getEntities(this, bb.expand(R, R, R), near);
+    for (size_t i = 0; i < near.size(); i++) {
+        Entity* e = near[i];
+        if (!e || e->removed || e == (Entity*)this) continue;
+        const float dx = e->x - x, dy = e->y - y, dz = e->z - z;
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > R * R) continue;
+        const float d = d2 > 0.01f ? sqrtf(d2) : 0.1f;
+        const float fall = 1.0f - d / R;
+        e->yd += 0.9f * fall + (e == direct ? 0.6f : 0.0f);
+        e->xd += (dx / d) * 0.55f * fall;
+        e->zd += (dz / d) * 0.55f * fall;
+        if (e != direct && !e->isPlayer()) e->hurt(DamageSource::thrown(this, getOwner()), 1);
+    }
+    LocalPlayer* p = level->player;
+    if (p && p->isAlive()) {
+        const float dx = p->x - x, dy = p->y - y, dz = p->z - z;
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < R * R) {
+            const float d = d2 > 0.01f ? sqrtf(d2) : 0.1f;
+            const float fall = 1.0f - d / R;
+            p->yd += (0.9f + (p == direct ? 0.6f : 0.0f)) * fall;
+            p->xd += (dx / d) * 0.55f * fall;
+            p->zd += (dz / d) * 0.55f * fall;
+        }
+    }
+    for (int i = 0; i < 14; i++) {
+        particlesEnder(x, y + 0.2f, z,
+                       (sharedRandom.nextFloat() - 0.5f) * 1.6f,
+                       sharedRandom.nextFloat() * 1.2f,
+                       (sharedRandom.nextFloat() - 0.5f) * 1.6f);
+    }
+    level->playSound(x, y, z, "mob.ghast.fireball", 0.7f, 1.6f);
+    remove();
+}
+
 void Throwable::onHit() {
+
+    if (type == EntityTypes::IdWindCharge) { windBurst(0); return; }
 
     if (type == EntityTypes::IdThrownExpBottle) {
         const float ex = roundf(x), ey = roundf(y), ez = roundf(z);
@@ -230,6 +273,7 @@ void Throwable::tick() {
 
             int damage = (type == EntityTypes::IdSnowball &&
                           hitEntity->getEntityTypeId() == EntityTypes::IdBlaze) ? 3 : 0;
+            if (type == EntityTypes::IdWindCharge) { windBurst(hitEntity); return; }
             if (type == EntityTypes::IdThrownExpBottle) {}
             else if (type == EntityTypes::IdThrownPotion) { splashPotion(hitEntity); return; }
             else hitEntity->hurt(DamageSource::thrown(this, getOwner()), damage);

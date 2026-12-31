@@ -169,6 +169,17 @@ static const GuiBlockIcon kGuiBlockIcons[] = {
     { BLOCK_BEACON, 0, 0, 121 },
     { BLOCK_HOPPER, 0, 0, 128 + II_TILE_HOPPER },
     { BLOCK_ACTIVATOR_RAIL, 0, 0, 128 + II_TILE_ACTIVATOR_RAIL },
+    { BLOCK_PURPUR_BLOCK, 0, 0, 546 },
+    { BLOCK_PURPUR_PILLAR, 0, 0, 547 },
+    { BLOCK_PURPUR_SLAB, 0, 0, 548 },
+    { BLOCK_PURPUR_SLAB_DOUBLE, 0, 0, 548 },
+    { BLOCK_PURPUR_STAIRS, 0, 0, 549 },
+    { BLOCK_SHULKER_BOX, 0, 0, 550 },
+    { BLOCK_ANCIENT_DEBRIS, 0, 0, 551 },
+    { BLOCK_NETHERITE_BLOCK, 0, 0, 552 },
+    { BLOCK_END_ROD, 0, 0, 553 },
+    { BLOCK_CHORUS_PLANT, 0, 0, 554 },
+    { BLOCK_CHORUS_FLOWER, 0, 0, 555 },
 };
 
 #endif

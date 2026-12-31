@@ -108,6 +108,7 @@ bool ChestTileEntity::canPairWith(TileEntity* te) const {
     const ChestTileEntity* other = (const ChestTileEntity*)te;
     if (other->pair) return false;
     if (!level) return false;
+    if (level->getTile(x, y, z) == BLOCK_SHULKER_BOX) return false;
     if (level->getTile(x, y, z) != level->getTile(te->x, te->y, te->z)) return false;
     int d = level->getData(x, y, z);
     if (d != level->getData(te->x, te->y, te->z)) return false;
